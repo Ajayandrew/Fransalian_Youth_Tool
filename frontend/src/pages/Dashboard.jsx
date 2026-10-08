@@ -348,17 +348,23 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-3">
-            {(safeRecentActivity.upcomingEvents || []).map((evt) => (
-              <div key={evt._id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-                <div>
-                  <h4 className="font-bold text-slate-900">{evt.eventName}</h4>
-                  <p className="text-indigo-600 font-medium mt-0.5">{evt.date} • {evt.time} ({evt.venue})</p>
+            {(safeRecentActivity.upcomingEvents || []).length > 0 ? (
+              (safeRecentActivity.upcomingEvents || []).map((evt) => (
+                <div key={evt._id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                  <div>
+                    <h4 className="font-bold text-slate-900">{evt.eventName}</h4>
+                    <p className="text-indigo-600 font-medium mt-0.5">{evt.date} • {evt.time} ({evt.venue})</p>
+                  </div>
+                  <span className="px-2.5 py-1 text-[10px] font-extrabold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    {evt.status || 'Upcoming'}
+                  </span>
                 </div>
-                <span className="px-2.5 py-1 text-[10px] font-extrabold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  {evt.status}
-                </span>
+              ))
+            ) : (
+              <div className="py-6 text-center text-slate-400 text-xs">
+                No upcoming events scheduled right now.
               </div>
-            ))}
+            )}
           </div>
         </div>
       </div>

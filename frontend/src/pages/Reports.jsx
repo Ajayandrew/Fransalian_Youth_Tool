@@ -128,6 +128,14 @@ export default function Reports() {
     filterByTime(evt.date || evt.createdAt)
   );
 
+  const getEventStatus = (e) => {
+    if (!e) return 'Upcoming';
+    if (e.status === 'Completed') return 'Completed';
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (e.date && e.date.split('T')[0] < todayStr) return 'Completed';
+    return e.status || 'Upcoming';
+  };
+
   const filteredAttendance = (reportsData.attendance || []).filter(a =>
     filterByTime(a.meetingDate || a.date || a.createdAt)
   );
@@ -406,7 +414,7 @@ export default function Reports() {
                     <td style="padding: 5px 6px; text-align: center;">${e.date || '-'}</td>
                     <td style="padding: 5px 6px;">${e.venue || '-'}</td>
                     <td style="padding: 5px 6px; text-align: right; font-weight: 700;">₹${e.budget || 0}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${e.status || 'Upcoming'}</td>
+                    <td style="padding: 5px 6px; text-align: center;">${getEventStatus(e)}</td>
                   </tr>
                 `).join('') : `
                   <tr><td colspan="5" style="padding: 8px; text-align: center; color: #94a3b8;">No events scheduled for period</td></tr>
@@ -612,7 +620,7 @@ export default function Reports() {
       'Venue': e.venue || 'Parish Hall',
       'Budget (₹)': e.budget || 0,
       'Coordinator': e.coordinator || '-',
-      'Status': e.status || 'Upcoming'
+      'Status': getEventStatus(e)
     }));
     const wsEvents = XLSX.utils.json_to_sheet(evtData.length > 0 ? evtData : [{ 'Status': 'No event records' }]);
     XLSX.utils.book_append_sheet(wb, wsEvents, 'Youth Events');
@@ -724,7 +732,7 @@ export default function Reports() {
       'Venue': e.venue || 'Parish Hall',
       'Budget (₹)': e.budget || 0,
       'Coordinator': e.coordinator || '-',
-      'Status': e.status || 'Upcoming'
+      'Status': getEventStatus(e)
     }));
 
     const wsEvents = XLSX.utils.json_to_sheet(evtData.length > 0 ? evtData : [{ 'Status': `No events scheduled for ${getFilterLabel()}` }]);

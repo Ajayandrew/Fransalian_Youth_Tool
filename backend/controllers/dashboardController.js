@@ -80,9 +80,17 @@ const getDashboardStats = async (req, res) => {
       return (d.getMonth() + 1) === todayMonth;
     });
 
-    // Upcoming Events
+    // Upcoming Events (only events that are not completed and scheduled for today or future)
     const todayStr = today.toISOString().split('T')[0];
-    const upcomingEvents = events.filter(e => e.date >= todayStr || e.status === 'Upcoming');
+    const isEventFinished = (e) => {
+      if (!e) return false;
+      if (e.status === 'Completed') return true;
+      if (e.date && e.date.split('T')[0] < todayStr) return true;
+      return false;
+    };
+    const upcomingEvents = events
+      .filter(e => !isEventFinished(e))
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
     // Charts Data
     const financialOverview = [

@@ -3,18 +3,38 @@ const memoryStore = require('../store/memoryStore');
 const { savePersistentStore } = require('../store/persistentStore');
 const Event = require('../models/Event');
 
+// Helper to determine if an event has finished/completed
+const isEventFinished = (e, todayStr) => {
+  if (!e) return false;
+  if (e.status === 'Completed') return true;
+  if (e.date && e.date.split('T')[0] < todayStr) return true;
+  return false;
+};
+
 const getEvents = async (req, res) => {
   try {
+    const todayStr = new Date().toISOString().split('T')[0];
     let list = [];
     if (getIsInMemory()) {
       list = memoryStore.events || [];
+      let updatedAny = false;
+      list.forEach(e => {
+        if (e.date && e.date.split('T')[0] < todayStr && e.status !== 'Completed') {
+          e.status = 'Completed';
+          updatedAny = true;
+        }
+      });
+      if (updatedAny) savePersistentStore();
     } else {
-      list = await Event.find({}).lean();
+      await Event.updateMany(
+        { date: { $lt: todayStr }, status: { $ne: 'Completed' } },
+        { $set: { status: 'Completed' } }
+      );
+      list = await Event.find({}).sort({ date: -1 }).lean();
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
-    const upcoming = list.filter(e => e.date >= todayStr || e.status === 'Upcoming');
-    const completed = list.filter(e => e.date < todayStr || e.status === 'Completed');
+    const upcoming = list.filter(e => !isEventFinished(e, todayStr));
+    const completed = list.filter(e => isEventFinished(e, todayStr));
 
     return res.json({ success: true, count: list.length, events: list, upcoming, completed });
   } catch (error) {
@@ -31,6 +51,13 @@ const createEvent = async (req, res) => {
 
     if (req.file) {
       data.bannerImage = req.file.dataUrl || `/uploads/${req.file.filename}`;
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (data.date.split('T')[0] < todayStr) {
+      data.status = 'Completed';
+    } else if (!data.status) {
+      data.status = 'Upcoming';
     }
 
     let newEvent = null;

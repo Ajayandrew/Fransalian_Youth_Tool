@@ -7,6 +7,9 @@ const eventSchema = new mongoose.Schema({
   time: { type: String, default: '10:00 AM' },
   venue: { type: String, default: 'Church Hall' },
   description: { type: String, default: '' },
+  category: { type: String, default: 'Youth Gathering' },
+  budget: { type: String, default: '' },
+  coordinator: { type: String, default: '' },
   bannerImage: { type: String, default: '' },
   status: { type: String, enum: ['Upcoming', 'Completed'], default: 'Upcoming' }
 }, { timestamps: true });
