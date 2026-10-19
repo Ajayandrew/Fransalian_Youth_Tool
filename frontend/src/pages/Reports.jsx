@@ -234,23 +234,28 @@ export default function Reports() {
     return currentY;
   };
 
-  // 1. Export Master PDF Report
-  // 1. Export Master PDF Report (with full Unicode Tamil font rendering support)
+  // 1. Export Master PDF Report (with full Unicode Tamil font rendering & clean page-by-page pagination)
   const handleExportPDF = async () => {
     try {
       toast.loading('Generating Master PDF Report with Tamil Unicode support...', { id: 'pdf-toast' });
 
-      // Create off-screen container with Tamil font family
-      const reportElement = document.createElement('div');
-      reportElement.style.position = 'absolute';
-      reportElement.style.left = '-9999px';
-      reportElement.style.top = '0';
-      reportElement.style.width = '800px';
-      reportElement.style.backgroundColor = '#ffffff';
-      reportElement.style.padding = '32px';
-      reportElement.style.fontFamily = '"Plus Jakarta Sans", "Noto Sans Tamil", sans-serif';
-      reportElement.style.color = '#0f172a';
+      // All-time totals for the true current treasury available balance
+      const allTimeSubCollected = (reportsData.subscriptions || [])
+        .filter(s => (s.status || '').toLowerCase() === 'paid')
+        .reduce((s, b) => s + (Number(b.amount) || 0), 0);
 
+      const allTimeSecretCollected = allSecretOfferings
+        .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+
+      const allTimeGeneralIncome = (reportsData.incomeList || [])
+        .filter(i => i.category !== 'Monthly Subscription' && i.source !== 'Monthly Subscription' && i.category !== 'Meeting Secret Offering' && i.source !== 'Meeting Secret Offering')
+        .reduce((s, i) => s + (Number(i.amount) || 0), 0);
+
+      const allTimeTotalInc = allTimeGeneralIncome + allTimeSubCollected + allTimeSecretCollected;
+      const allTimeTotalExp = (reportsData.expenseList || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const availableCurrentBalance = allTimeTotalInc - allTimeTotalExp;
+
+      // Period filtered totals
       const memCount = filteredMembers.length;
       const subCollected = (filteredSubscriptions || [])
         .filter(s => (s.status || '').toLowerCase() === 'paid')
@@ -267,259 +272,405 @@ export default function Reports() {
       const totalExp = (filteredExpense || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
       const netBal = totalInc - totalExp;
 
-      reportElement.innerHTML = `
+      // Prepare chunks for sections to ensure tables never get split across page edges
+      const blocks = [];
+
+      // Section 1: Executive Summary & Financial Overview
+      const isPeriodFiltered = filterMode !== 'all';
+      const summaryBlockHtml = `
         <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;">
-          <!-- Header -->
-          <div style="border-bottom: 2px solid #4f46e5; padding-bottom: 12px; margin-bottom: 20px;">
-            <h1 style="color: #4f46e5; font-size: 20px; font-weight: 900; margin: 0;">${(settings.youthName || 'FRANSALIAN YOUTH').toUpperCase()} - EXECUTIVE MASTER REPORT</h1>
-            <p style="color: #64748b; font-size: 11px; margin-top: 4px;">
-              Generated on: ${new Date().toLocaleDateString('en-IN')} | Scope: <strong>${getFilterLabel()}</strong> | ${settings.churchName || 'St. Mary Cathedral Parish'}
-            </p>
-          </div>
-
-          <!-- Section 1: Executive Summary -->
-          <div style="margin-bottom: 24px;">
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">1. Executive Summary & Financial Overview (${getFilterLabel()})</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
-              <thead>
-                <tr style="background-color: #4f46e5; color: #ffffff;">
-                  <th style="padding: 8px; text-align: left;">Key Indicator / Financial Metric</th>
-                  <th style="padding: 8px; text-align: right;">Metric Value (₹ / Count)</th>
+          <h2 style="font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 0 8px 0; border-left: 3px solid #4f46e5; padding-left: 8px;">
+            1. Executive Summary & Financial Overview (${getFilterLabel()})
+          </h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 10.5px;">
+            <thead>
+              <tr style="background-color: #4f46e5; color: #ffffff;">
+                <th style="padding: 6px 8px; text-align: left;">Key Indicator / Financial Metric</th>
+                <th style="padding: 6px 8px; text-align: right;">Metric Value (₹ / Count)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 5px 8px;">Registered Youth Members Directory Count</td><td style="padding: 5px 8px; text-align: right; font-weight: 700;">${memCount} Active Members</td></tr>
+              <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;"><td style="padding: 5px 8px;">Monthly Subscriptions Collected (${getFilterLabel()})</td><td style="padding: 5px 8px; text-align: right; font-weight: 700; color: #16a34a;">₹${subCollected.toLocaleString('en-IN')}</td></tr>
+              <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 5px 8px;">Meeting Secret Box Offerings (${getFilterLabel()})</td><td style="padding: 5px 8px; text-align: right; font-weight: 700; color: #d97706;">₹${secretCollected.toLocaleString('en-IN')}</td></tr>
+              <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;"><td style="padding: 5px 8px;">General Income & Donations (${getFilterLabel()})</td><td style="padding: 5px 8px; text-align: right; font-weight: 700; color: #2563eb;">₹${generalIncomeTotal.toLocaleString('en-IN')}</td></tr>
+              <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 5px 8px; font-weight: 700;">Total Income Logged (${getFilterLabel()})</td><td style="padding: 5px 8px; text-align: right; font-weight: 900; color: #16a34a;">₹${totalInc.toLocaleString('en-IN')}</td></tr>
+              <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;"><td style="padding: 5px 8px;">Total Expenditure Logged (${getFilterLabel()})</td><td style="padding: 5px 8px; text-align: right; font-weight: 700; color: #dc2626;">₹${totalExp.toLocaleString('en-IN')}</td></tr>
+              ${isPeriodFiltered ? `
+                <tr style="border-bottom: 1px solid #cbd5e1; background-color: #f1f5f9;">
+                  <td style="padding: 6px 8px; font-weight: 800; color: #334155;">Period Net Cashflow / Savings (${getFilterLabel()})</td>
+                  <td style="padding: 6px 8px; text-align: right; font-weight: 800; color: ${netBal >= 0 ? '#16a34a' : '#dc2626'};">₹${netBal.toLocaleString('en-IN')}</td>
                 </tr>
-              </thead>
-              <tbody>
-                <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 6px 8px;">Registered Youth Members Directory Count</td><td style="padding: 6px 8px; text-align: right; font-weight: 700;">${memCount} Active Members</td></tr>
-                <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;"><td style="padding: 6px 8px;">Monthly Subscriptions Dues Collected</td><td style="padding: 6px 8px; text-align: right; font-weight: 700; color: #16a34a;">₹${subCollected.toLocaleString('en-IN')}</td></tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 6px 8px;">Meeting Secret Box Offerings Collected</td><td style="padding: 6px 8px; text-align: right; font-weight: 700; color: #d97706;">₹${secretCollected.toLocaleString('en-IN')}</td></tr>
-                <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;"><td style="padding: 6px 8px;">General Income & Donations Collected</td><td style="padding: 6px 8px; text-align: right; font-weight: 700; color: #2563eb;">₹${generalIncomeTotal.toLocaleString('en-IN')}</td></tr>
-                <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 6px 8px; font-weight: 700;">Overall Realized Total Income (All Sources)</td><td style="padding: 6px 8px; text-align: right; font-weight: 900; color: #16a34a;">₹${totalInc.toLocaleString('en-IN')}</td></tr>
-                <tr style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;"><td style="padding: 6px 8px;">Total Expenditure Logged</td><td style="padding: 6px 8px; text-align: right; font-weight: 700; color: #dc2626;">₹${totalExp.toLocaleString('en-IN')}</td></tr>
-                <tr style="background-color: #f1f5f9;"><td style="padding: 8px; font-weight: 800; color: #0f172a;">Net Available Treasury Cash Balance</td><td style="padding: 8px; text-align: right; font-weight: 900; color: #0f172a; font-size: 13px;">₹${netBal.toLocaleString('en-IN')}</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Section 2: Subscriptions Dues Ledger -->
-          <div style="margin-bottom: 24px;">
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">2. Member Subscription Dues Ledger (${getFilterLabel()})</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-              <thead>
-                <tr style="background-color: #10b981; color: #ffffff;">
-                  <th style="padding: 6px; text-align: left;">Member Name</th>
-                  <th style="padding: 6px; text-align: left;">Month</th>
-                  <th style="padding: 6px; text-align: right;">Amount</th>
-                  <th style="padding: 6px; text-align: center;">Status</th>
-                  <th style="padding: 6px; text-align: center;">Mode</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(filteredSubscriptions || []).length > 0 ? (filteredSubscriptions || []).map((s, idx) => `
-                  <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                    <td style="padding: 5px 6px; font-weight: 600;">${s.memberName || '-'}</td>
-                    <td style="padding: 5px 6px;">${s.month || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: right; font-weight: 700;">₹${s.amount || 0}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${s.status || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${s.paymentMode || '-'}</td>
-                  </tr>
-                `).join('') : `
-                  <tr><td colspan="5" style="padding: 8px; text-align: center; color: #94a3b8;">No subscription records for period</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Section 3: Itemized Accounts & Financial Ledger -->
-          <div style="margin-bottom: 24px;">
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">3. Itemized Accounts & Financial Ledger (${getFilterLabel()})</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-              <thead>
-                <tr style="background-color: #3b82f6; color: #ffffff;">
-                  <th style="padding: 6px; text-align: left;">Type</th>
-                  <th style="padding: 6px; text-align: left;">Entry Title</th>
-                  <th style="padding: 6px; text-align: right;">Amount</th>
-                  <th style="padding: 6px; text-align: left;">Category</th>
-                  <th style="padding: 6px; text-align: center;">Date</th>
-                  <th style="padding: 6px; text-align: center;">Mode</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${[
-                  ...(filteredIncome || []).map(i => ({ type: 'Income', title: i.title, amount: i.amount, category: i.category || 'General', date: i.date || '-', mode: i.paymentMode || 'Cash', color: '#16a34a' })),
-                  ...(filteredExpense || []).map(e => ({ type: 'Expense', title: e.title, amount: e.amount, category: e.category || 'General', date: e.date || '-', mode: e.paymentMode || 'Cash', color: '#dc2626' }))
-                ].length > 0 ? [
-                  ...(filteredIncome || []).map(i => ({ type: 'Income', title: i.title, amount: i.amount, category: i.category || 'General', date: i.date || '-', mode: i.paymentMode || 'Cash', color: '#16a34a' })),
-                  ...(filteredExpense || []).map(e => ({ type: 'Expense', title: e.title, amount: e.amount, category: e.category || 'General', date: e.date || '-', mode: e.paymentMode || 'Cash', color: '#dc2626' }))
-                ].map((item, idx) => `
-                  <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                    <td style="padding: 5px 6px; font-weight: 700; color: ${item.color};">${item.type}</td>
-                    <td style="padding: 5px 6px; font-weight: 600;">${item.title}</td>
-                    <td style="padding: 5px 6px; text-align: right; font-weight: 700;">₹${item.amount}</td>
-                    <td style="padding: 5px 6px;">${item.category}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${item.date}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${item.mode}</td>
-                  </tr>
-                `).join('') : `
-                  <tr><td colspan="6" style="padding: 8px; text-align: center; color: #94a3b8;">No transaction entries logged for period</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Section 4: Secret Box Offerings -->
-          <div style="margin-bottom: 24px;">
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">4. Meeting Secret Box Offerings Details (${getFilterLabel()})</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-              <thead>
-                <tr style="background-color: #d97706; color: #ffffff;">
-                  <th style="padding: 6px; text-align: left;">Meeting / Event Title</th>
-                  <th style="padding: 6px; text-align: center;">Date</th>
-                  <th style="padding: 6px; text-align: right;">Amount</th>
-                  <th style="padding: 6px; text-align: left;">Collected By</th>
-                  <th style="padding: 6px; text-align: left;">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(filteredSecretOfferings || []).length > 0 ? (filteredSecretOfferings || []).map((s, idx) => `
-                  <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                    <td style="padding: 5px 6px; font-weight: 600;">${s.meetingName || s.title || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${s.date || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: right; font-weight: 700; color: #d97706;">₹${s.amount || 0}</td>
-                    <td style="padding: 5px 6px;">${s.collectedBy || 'Leader'}</td>
-                    <td style="padding: 5px 6px;">${s.notes || '-'}</td>
-                  </tr>
-                `).join('') : `
-                  <tr><td colspan="5" style="padding: 8px; text-align: center; color: #94a3b8;">No secret box offerings logged for period</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Section 5: Youth Activities & Event Calendar -->
-          <div style="margin-bottom: 24px;">
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">5. Youth Activities & Event Calendar (${getFilterLabel()})</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-              <thead>
-                <tr style="background-color: #f43f5e; color: #ffffff;">
-                  <th style="padding: 6px; text-align: left;">Event Name</th>
-                  <th style="padding: 6px; text-align: center;">Date</th>
-                  <th style="padding: 6px; text-align: left;">Venue</th>
-                  <th style="padding: 6px; text-align: right;">Budget</th>
-                  <th style="padding: 6px; text-align: center;">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(filteredEvents || []).length > 0 ? (filteredEvents || []).map((e, idx) => `
-                  <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                    <td style="padding: 5px 6px; font-weight: 600;">${e.eventName || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${e.date || '-'}</td>
-                    <td style="padding: 5px 6px;">${e.venue || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: right; font-weight: 700;">₹${e.budget || 0}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${getEventStatus(e)}</td>
-                  </tr>
-                `).join('') : `
-                  <tr><td colspan="5" style="padding: 8px; text-align: center; color: #94a3b8;">No events scheduled for period</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Section 6: Youth Attendance Register -->
-          <div style="margin-bottom: 24px;">
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">6. Youth Attendance Register (${getFilterLabel()})</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-              <thead>
-                <tr style="background-color: #9333ea; color: #ffffff;">
-                  <th style="padding: 6px; text-align: left;">Meeting / Event Title</th>
-                  <th style="padding: 6px; text-align: center;">Date</th>
-                  <th style="padding: 6px; text-align: center;">Attendance</th>
-                  <th style="padding: 6px; text-align: center;">Turnout</th>
-                  <th style="padding: 6px; text-align: left;">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(filteredAttendance || []).length > 0 ? (filteredAttendance || []).map((a, idx) => {
-                  const p = a.presentCount || (a.records ? a.records.filter(r => r.status === 'Present').length : 0);
-                  const total = a.totalMembers || (a.records ? a.records.length : 0) || 1;
-                  const pct = Math.round((p / total) * 100);
-                  return `
-                    <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                      <td style="padding: 5px 6px; font-weight: 600;">${a.meetingName || a.title || '-'}</td>
-                      <td style="padding: 5px 6px; text-align: center;">${a.meetingDate || a.date || '-'}</td>
-                      <td style="padding: 5px 6px; text-align: center; font-weight: 700;">${p} / ${total}</td>
-                      <td style="padding: 5px 6px; text-align: center; font-weight: 700; color: #9333ea;">${pct}%</td>
-                      <td style="padding: 5px 6px;">${a.notes || '-'}</td>
-                    </tr>
-                  `;
-                }).join('') : `
-                  <tr><td colspan="5" style="padding: 8px; text-align: center; color: #94a3b8;">No attendance records logged for period</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Section 7: Youth Members Directory Roster -->
-          <div>
-            <h2 style="font-size: 14px; font-weight: 800; color: #1e293b; margin-bottom: 8px;">7. Youth Members Directory Roster (${filteredMembers.length} Members)</h2>
-            <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-              <thead>
-                <tr style="background-color: #4f46e5; color: #ffffff;">
-                  <th style="padding: 6px; text-align: left;">Member ID</th>
-                  <th style="padding: 6px; text-align: left;">Full Name</th>
-                  <th style="padding: 6px; text-align: left;">Role</th>
-                  <th style="padding: 6px; text-align: left;">Anbiyam / Zone</th>
-                  <th style="padding: 6px; text-align: center;">Mobile</th>
-                  <th style="padding: 6px; text-align: center;">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(filteredMembers || []).length > 0 ? (filteredMembers || []).map((m, idx) => `
-                  <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-                    <td style="padding: 5px 6px; font-family: monospace; font-weight: 700;">${m.memberId || '-'}</td>
-                    <td style="padding: 5px 6px; font-weight: 700; color: #1e293b;">${m.fullName || '-'}</td>
-                    <td style="padding: 5px 6px;">${m.role || 'Youth Member'}</td>
-                    <td style="padding: 5px 6px;">${m.anbiyamName || m.zone || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${m.mobileNumber || m.phone || '-'}</td>
-                    <td style="padding: 5px 6px; text-align: center;">${m.activeStatus || 'Active'}</td>
-                  </tr>
-                `).join('') : `
-                  <tr><td colspan="6" style="padding: 8px; text-align: center; color: #94a3b8;">No member records found</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
+              ` : ''}
+              <tr style="background-color: #eff6ff; border-top: 2px solid #3b82f6;">
+                <td style="padding: 7px 8px; font-weight: 900; color: #1e3a8a; font-size: 11px;">Available Current Balance (Treasury Total)</td>
+                <td style="padding: 7px 8px; text-align: right; font-weight: 900; color: #1d4ed8; font-size: 12.5px;">₹${availableCurrentBalance.toLocaleString('en-IN')}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       `;
+      blocks.push({ id: 'summary', html: summaryBlockHtml });
 
-      document.body.appendChild(reportElement);
+      // Helper to generate section table chunks (max 14 rows per chunk)
+      const chunkTable = ({ sectionTitle, sectionNumber, headerColor, columns, data, renderRow, emptyMessage }) => {
+        if (!data || data.length === 0) {
+          blocks.push({
+            id: `${sectionNumber}_empty`,
+            html: `
+              <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;">
+                <h2 style="font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 0 8px 0; border-left: 3px solid ${headerColor}; padding-left: 8px;">
+                  ${sectionNumber}. ${sectionTitle} (${getFilterLabel()})
+                </h2>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
+                  <thead>
+                    <tr style="background-color: ${headerColor}; color: #ffffff;">
+                      ${columns.map(col => `<th style="padding: 5px 6px; text-align: ${col.align || 'left'}; width: ${col.width || 'auto'};">${col.label}</th>`).join('')}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="${columns.length}" style="padding: 10px; text-align: center; color: #94a3b8; font-style: italic;">${emptyMessage}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            `
+          });
+          return;
+        }
 
-      const html2canvas = (await import('html2canvas')).default;
-      const canvas = await html2canvas(reportElement, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false
+        const CHUNK_SIZE = 14;
+        const totalChunks = Math.ceil(data.length / CHUNK_SIZE);
+
+        for (let c = 0; c < totalChunks; c++) {
+          const slice = data.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE);
+          const isContinuation = c > 0;
+          const titleText = isContinuation
+            ? `${sectionNumber}. ${sectionTitle} (Continued - Part ${c + 1}/${totalChunks})`
+            : `${sectionNumber}. ${sectionTitle} (${getFilterLabel()} - ${data.length} records)`;
+
+          const blockHtml = `
+            <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;">
+              <h2 style="font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 0 8px 0; border-left: 3px solid ${headerColor}; padding-left: 8px;">
+                ${titleText}
+              </h2>
+              <table style="width: 100%; border-collapse: collapse; font-size: 9.5px;">
+                <thead>
+                  <tr style="background-color: ${headerColor}; color: #ffffff;">
+                    ${columns.map(col => `<th style="padding: 5px 6px; text-align: ${col.align || 'left'}; width: ${col.width || 'auto'};">${col.label}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${slice.map((row, idx) => renderRow(row, c * CHUNK_SIZE + idx)).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+          blocks.push({ id: `${sectionNumber}_part_${c}`, html: blockHtml });
+        }
+      };
+
+      // Section 2: Subscriptions Ledger
+      chunkTable({
+        sectionNumber: '2',
+        sectionTitle: 'Member Subscription Dues Ledger',
+        headerColor: '#10b981',
+        columns: [
+          { label: 'Member Name', width: '30%' },
+          { label: 'Month', width: '22%' },
+          { label: 'Amount', align: 'right', width: '16%' },
+          { label: 'Status', align: 'center', width: '16%' },
+          { label: 'Mode', align: 'center', width: '16%' }
+        ],
+        data: filteredSubscriptions,
+        emptyMessage: 'No subscription records found for this period',
+        renderRow: (s, idx) => `
+          <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding: 4.5px 6px; font-weight: 600;">${s.memberName || '-'}</td>
+            <td style="padding: 4.5px 6px;">${s.month || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: right; font-weight: 700;">₹${s.amount || 0}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${s.status || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${s.paymentMode || '-'}</td>
+          </tr>
+        `
       });
 
-      document.body.removeChild(reportElement);
+      // Section 3: Itemized Accounts & Financial Ledger
+      const combinedLedger = [
+        ...(filteredIncome || []).map(i => ({ type: 'Income', title: i.title, amount: i.amount, category: i.category || 'General', date: i.date || '-', mode: i.paymentMode || 'Cash', color: '#16a34a' })),
+        ...(filteredExpense || []).map(e => ({ type: 'Expense', title: e.title, amount: e.amount, category: e.category || 'General', date: e.date || '-', mode: e.paymentMode || 'Cash', color: '#dc2626' }))
+      ];
+      chunkTable({
+        sectionNumber: '3',
+        sectionTitle: 'Itemized Accounts & Financial Ledger',
+        headerColor: '#3b82f6',
+        columns: [
+          { label: 'Type', width: '14%' },
+          { label: 'Entry Title', width: '32%' },
+          { label: 'Amount', align: 'right', width: '16%' },
+          { label: 'Category', width: '18%' },
+          { label: 'Date', align: 'center', width: '10%' },
+          { label: 'Mode', align: 'center', width: '10%' }
+        ],
+        data: combinedLedger,
+        emptyMessage: 'No transaction entries logged for this period',
+        renderRow: (item, idx) => `
+          <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding: 4.5px 6px; font-weight: 700; color: ${item.color};">${item.type}</td>
+            <td style="padding: 4.5px 6px; font-weight: 600;">${item.title}</td>
+            <td style="padding: 4.5px 6px; text-align: right; font-weight: 700;">₹${item.amount}</td>
+            <td style="padding: 4.5px 6px;">${item.category}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${item.date}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${item.mode}</td>
+          </tr>
+        `
+      });
 
-      const imgData = canvas.toDataURL('image/png');
+      // Section 4: Secret Box Offerings Details
+      chunkTable({
+        sectionNumber: '4',
+        sectionTitle: 'Meeting Secret Box Offerings Details',
+        headerColor: '#d97706',
+        columns: [
+          { label: 'Meeting / Event Title', width: '36%' },
+          { label: 'Date', align: 'center', width: '16%' },
+          { label: 'Amount', align: 'right', width: '16%' },
+          { label: 'Collected By', width: '16%' },
+          { label: 'Notes', width: '16%' }
+        ],
+        data: filteredSecretOfferings,
+        emptyMessage: 'No secret box offerings logged for this period',
+        renderRow: (s, idx) => `
+          <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding: 4.5px 6px; font-weight: 600;">${s.meetingName || s.title || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${s.date || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: right; font-weight: 700; color: #d97706;">₹${s.amount || 0}</td>
+            <td style="padding: 4.5px 6px;">${s.collectedBy || 'Leader'}</td>
+            <td style="padding: 4.5px 6px;">${s.notes || '-'}</td>
+          </tr>
+        `
+      });
+
+      // Section 5: Youth Activities & Event Calendar
+      chunkTable({
+        sectionNumber: '5',
+        sectionTitle: 'Youth Activities & Event Calendar',
+        headerColor: '#f43f5e',
+        columns: [
+          { label: 'Event Name', width: '32%' },
+          { label: 'Date', align: 'center', width: '16%' },
+          { label: 'Venue', width: '22%' },
+          { label: 'Budget', align: 'right', width: '15%' },
+          { label: 'Status', align: 'center', width: '15%' }
+        ],
+        data: filteredEvents,
+        emptyMessage: 'No events scheduled for this period',
+        renderRow: (e, idx) => `
+          <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding: 4.5px 6px; font-weight: 600;">${e.eventName || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${e.date || '-'}</td>
+            <td style="padding: 4.5px 6px;">${e.venue || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: right; font-weight: 700;">₹${e.budget || 0}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${getEventStatus(e)}</td>
+          </tr>
+        `
+      });
+
+      // Section 6: Youth Attendance Register
+      chunkTable({
+        sectionNumber: '6',
+        sectionTitle: 'Youth Attendance Register',
+        headerColor: '#9333ea',
+        columns: [
+          { label: 'Meeting / Event Title', width: '35%' },
+          { label: 'Date', align: 'center', width: '16%' },
+          { label: 'Attendance', align: 'center', width: '17%' },
+          { label: 'Turnout', align: 'center', width: '14%' },
+          { label: 'Notes', width: '18%' }
+        ],
+        data: filteredAttendance,
+        emptyMessage: 'No attendance records logged for this period',
+        renderRow: (a, idx) => {
+          const p = a.presentCount || (a.records ? a.records.filter(r => r.status === 'Present').length : 0);
+          const total = a.totalMembers || (a.records ? a.records.length : 0) || 1;
+          const pct = Math.round((p / total) * 100);
+          return `
+            <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+              <td style="padding: 4.5px 6px; font-weight: 600;">${a.meetingName || a.title || '-'}</td>
+              <td style="padding: 4.5px 6px; text-align: center;">${a.meetingDate || a.date || '-'}</td>
+              <td style="padding: 4.5px 6px; text-align: center; font-weight: 700;">${p} / ${total}</td>
+              <td style="padding: 4.5px 6px; text-align: center; font-weight: 700; color: #9333ea;">${pct}%</td>
+              <td style="padding: 4.5px 6px;">${a.notes || '-'}</td>
+            </tr>
+          `;
+        }
+      });
+
+      // Section 7: Youth Members Directory
+      chunkTable({
+        sectionNumber: '7',
+        sectionTitle: 'Youth Members Directory Roster',
+        headerColor: '#4f46e5',
+        columns: [
+          { label: 'Member ID', width: '16%' },
+          { label: 'Full Name', width: '26%' },
+          { label: 'Role', width: '18%' },
+          { label: 'Anbiyam / Zone', width: '22%' },
+          { label: 'Mobile', align: 'center', width: '18%' }
+        ],
+        data: filteredMembers,
+        emptyMessage: 'No member records found',
+        renderRow: (m, idx) => `
+          <tr style="border-bottom: 1px solid #e2e8f0; background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding: 4.5px 6px; font-family: monospace; font-weight: 700;">${m.memberId || '-'}</td>
+            <td style="padding: 4.5px 6px; font-weight: 700; color: #1e293b;">${m.fullName || '-'}</td>
+            <td style="padding: 4.5px 6px;">${m.role || 'Youth Member'}</td>
+            <td style="padding: 4.5px 6px;">${m.anbiyamName || m.zone || '-'}</td>
+            <td style="padding: 4.5px 6px; text-align: center;">${m.mobileNumber || m.phone || '-'}</td>
+          </tr>
+        `
+      });
+
+      // Measure block heights in a hidden staging container (width 736px = 800px page - 64px padding)
+      const staging = document.createElement('div');
+      staging.style.position = 'fixed';
+      staging.style.left = '-9999px';
+      staging.style.top = '0';
+      staging.style.width = '736px';
+      staging.style.visibility = 'hidden';
+      staging.style.fontFamily = '"Plus Jakarta Sans", "Noto Sans Tamil", sans-serif';
+      staging.style.boxSizing = 'border-box';
+      document.body.appendChild(staging);
+
+      const measuredBlocks = [];
+      for (const block of blocks) {
+        const temp = document.createElement('div');
+        temp.innerHTML = block.html;
+        staging.appendChild(temp);
+        const height = temp.offsetHeight;
+        staging.removeChild(temp);
+        measuredBlocks.push({ ...block, height });
+      }
+      document.body.removeChild(staging);
+
+      // Paginate blocks into clean A4 pages
+      // A4 at 800px width has height ~1131px. With padding (56px) and footer (30px):
+      // Page 1 header takes ~85px -> max content height ~930px
+      // Continuation pages running header takes ~36px -> max content height ~980px
+      const pages = [];
+      let currentPage = [];
+      let currentHeight = 0;
+      let maxLimit = 930;
+
+      for (const block of measuredBlocks) {
+        const gap = currentPage.length > 0 ? 14 : 0;
+        const needed = block.height + gap;
+
+        // If no space on current page, start this entire table/block on a brand new page!
+        if (currentPage.length > 0 && (currentHeight + needed > maxLimit)) {
+          pages.push(currentPage);
+          currentPage = [block];
+          currentHeight = block.height;
+          maxLimit = 980; // subsequent pages have more space due to compact header
+        } else {
+          currentPage.push(block);
+          currentHeight += needed;
+        }
+      }
+
+      if (currentPage.length > 0) {
+        pages.push(currentPage);
+      }
+
+      const totalPages = pages.length;
+      const html2canvas = (await import('html2canvas')).default;
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
-      const imgWidth = pdfWidth;
-      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
 
-      let heightLeft = imgHeight;
-      let position = 0;
+      for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+        const pageBlocks = pages[pIdx];
+        const isFirstPage = pIdx === 0;
 
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pdfHeight;
+        const pageEl = document.createElement('div');
+        pageEl.style.position = 'fixed';
+        pageEl.style.left = '-9999px';
+        pageEl.style.top = '0';
+        pageEl.style.width = '800px';
+        pageEl.style.height = '1131px';
+        pageEl.style.boxSizing = 'border-box';
+        pageEl.style.padding = '26px 32px';
+        pageEl.style.backgroundColor = '#ffffff';
+        pageEl.style.display = 'flex';
+        pageEl.style.flexDirection = 'column';
+        pageEl.style.justifyContent = 'space-between';
+        pageEl.style.overflow = 'hidden';
+        pageEl.style.fontFamily = '"Plus Jakarta Sans", "Noto Sans Tamil", sans-serif';
 
-      while (heightLeft > 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-        heightLeft -= pdfHeight;
+        pageEl.innerHTML = `
+          <div>
+            ${isFirstPage ? `
+              <!-- Master Header (First Page) -->
+              <div style="border-bottom: 2.5px solid #4f46e5; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                  <h1 style="color: #4f46e5; font-size: 18px; font-weight: 900; margin: 0; letter-spacing: -0.5px;">
+                    ${(settings.youthName || 'FRANSALIAN YOUTH').toUpperCase()} - EXECUTIVE MASTER REPORT
+                  </h1>
+                  <p style="color: #64748b; font-size: 11px; margin-top: 3px;">
+                    ${settings.churchName || 'St. Mary Cathedral Parish'} • Generated on ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </p>
+                </div>
+                <div style="text-align: right;">
+                  <span style="display: inline-block; background-color: #eef2ff; color: #4338ca; border: 1.5px solid #c7d2fe; padding: 4px 10px; border-radius: 9999px; font-size: 10.5px; font-weight: 800;">
+                    Scope: ${getFilterLabel()}
+                  </span>
+                </div>
+              </div>
+            ` : `
+              <!-- Running Header (Page 2+) -->
+              <div style="border-bottom: 1.5px solid #cbd5e1; padding-bottom: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                  <span style="color: #4f46e5; font-size: 11.5px; font-weight: 800;">
+                    ${(settings.youthName || 'FRANSALIAN YOUTH').toUpperCase()}
+                  </span>
+                  <span style="color: #94a3b8; font-size: 10.5px; margin: 0 6px;">•</span>
+                  <span style="color: #475569; font-size: 10.5px; font-weight: 600;">Executive Master Report</span>
+                </div>
+                <span style="background-color: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 700;">
+                  Scope: ${getFilterLabel()}
+                </span>
+              </div>
+            `}
+
+            <!-- Page Section Blocks -->
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+              ${pageBlocks.map(b => b.html).join('')}
+            </div>
+          </div>
+
+          <!-- Clean Footer with Page Number -->
+          <div style="border-top: 1px solid #e2e8f0; padding-top: 6px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: #94a3b8;">
+            <span>${settings.churchName || 'St. Mary Cathedral Parish'} • Fransalian Youth Ministry</span>
+            <span style="font-weight: 600; color: #64748b;">CONFIDENTIAL • OFFICIAL CHURCH ARCHIVE</span>
+            <span style="font-weight: 800; color: #4f46e5;">Page ${pIdx + 1} of ${totalPages}</span>
+          </div>
+        `;
+
+        document.body.appendChild(pageEl);
+
+        const canvas = await html2canvas(pageEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false
+        });
+
+        document.body.removeChild(pageEl);
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        if (pIdx > 0) {
+          pdf.addPage();
+        }
+        pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
       }
 
       pdf.save(`Fransalian_Youth_Master_Executive_Report_${getFilterLabel().replace(/\s+/g, '_')}.pdf`);
@@ -535,6 +686,17 @@ export default function Reports() {
   // 2. Export Master Excel Workbook (Multi-Sheet Complete Workbook)
   const handleExportExcel = () => {
     const wb = XLSX.utils.book_new();
+
+    // All-time available balance
+    const allTimeSub = (reportsData.subscriptions || [])
+      .filter(s => (s.status || '').toLowerCase() === 'paid')
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    const allTimeSec = allSecretOfferings
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    const allTimeGen = (reportsData.incomeList || [])
+      .filter(i => i.category !== 'Monthly Subscription' && i.source !== 'Monthly Subscription' && i.category !== 'Meeting Secret Offering' && i.source !== 'Meeting Secret Offering')
+      .reduce((s, i) => s + (Number(i.amount) || 0), 0);
+    const availableCurrentBalance = (allTimeGen + allTimeSub + allTimeSec) - (reportsData.expenseList || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
     // Sheet 1: Executive Summary
     const memCount = filteredMembers.length;
@@ -553,12 +715,13 @@ export default function Reports() {
     const summaryData = [
       { 'Executive Key Indicator': 'Reporting Period Filter', 'Value': getFilterLabel() },
       { 'Executive Key Indicator': 'Total Registered Youth Members', 'Value': memCount },
-      { 'Executive Key Indicator': 'Monthly Subscriptions Dues Collected (₹)', 'Value': subCollected },
-      { 'Executive Key Indicator': 'Meeting Secret Box Offerings Collected (₹)', 'Value': secretCollected },
-      { 'Executive Key Indicator': 'General Income & Donations (₹)', 'Value': generalIncomeTotal },
-      { 'Executive Key Indicator': 'Overall Realized Income (All Sources Combined ₹)', 'Value': totalInc },
-      { 'Executive Key Indicator': 'Total Expenditures Logged (₹)', 'Value': totalExp },
-      { 'Executive Key Indicator': 'Net Available Treasury Cash Balance (₹)', 'Value': netBal },
+      { 'Executive Key Indicator': `Monthly Subscriptions Dues Collected (${getFilterLabel()}) (₹)`, 'Value': subCollected },
+      { 'Executive Key Indicator': `Meeting Secret Box Offerings Collected (${getFilterLabel()}) (₹)`, 'Value': secretCollected },
+      { 'Executive Key Indicator': `General Income & Donations (${getFilterLabel()}) (₹)`, 'Value': generalIncomeTotal },
+      { 'Executive Key Indicator': `Total Realized Income (${getFilterLabel()}) (₹)`, 'Value': totalInc },
+      { 'Executive Key Indicator': `Total Expenditures Logged (${getFilterLabel()}) (₹)`, 'Value': totalExp },
+      { 'Executive Key Indicator': `Period Net Cashflow / Savings (${getFilterLabel()}) (₹)`, 'Value': netBal },
+      { 'Executive Key Indicator': 'Available Current Balance (Total Treasury Balance ₹)', 'Value': availableCurrentBalance },
       { 'Executive Key Indicator': 'Report Generated Date', 'Value': new Date().toLocaleDateString('en-IN') }
     ];
     const wsSummary = XLSX.utils.json_to_sheet(summaryData);
@@ -1031,6 +1194,21 @@ export default function Reports() {
           const totalExp = (filteredExpense || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
           const netBal = totalCombinedIncome - totalExp;
 
+          // All-time available balance across all transactions
+          const allTimeSub = (reportsData.subscriptions || [])
+            .filter(s => (s.status || '').toLowerCase() === 'paid')
+            .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+          const allTimeSec = allSecretOfferings.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+          const allTimeGen = (reportsData.incomeList || [])
+            .filter(i =>
+              i.category !== 'Monthly Subscription' &&
+              i.source !== 'Monthly Subscription' &&
+              i.category !== 'Meeting Secret Offering' &&
+              i.source !== 'Meeting Secret Offering'
+            )
+            .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+          const availableCurrentBalance = (allTimeGen + allTimeSub + allTimeSec) - (reportsData.expenseList || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+
           return (
             <>
               <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-1">
@@ -1046,7 +1224,7 @@ export default function Reports() {
                 <p className="text-xl font-black text-indigo-600">
                   ₹{subCollected.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[10px] text-indigo-400 font-semibold">Paid Dues</p>
+                <p className="text-[10px] text-indigo-400 font-semibold">Paid Dues ({getFilterLabel()})</p>
               </div>
 
               <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-1">
@@ -1054,7 +1232,7 @@ export default function Reports() {
                 <p className="text-xl font-black text-amber-600">
                   ₹{secretCollected.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[10px] text-amber-500 font-semibold">Anonymous Box Collections</p>
+                <p className="text-[10px] text-amber-500 font-semibold">Anonymous Box ({getFilterLabel()})</p>
               </div>
 
               <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-1">
@@ -1062,15 +1240,17 @@ export default function Reports() {
                 <p className="text-xl font-black text-rose-600">
                   ₹{totalExp.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[10px] text-rose-400 font-semibold">Expense Vouchers</p>
+                <p className="text-[10px] text-rose-400 font-semibold">Expense Vouchers ({getFilterLabel()})</p>
               </div>
 
               <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-1">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Net Treasury Balance</p>
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Available Current Balance</p>
                 <p className="text-xl font-black text-slate-900">
-                  ₹{netBal.toLocaleString('en-IN')}
+                  ₹{availableCurrentBalance.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[10px] text-slate-400 font-semibold">Net Parish Balance</p>
+                <p className="text-[10px] text-slate-400 font-semibold">
+                  {filterMode !== 'all' ? `Period Net: ${netBal >= 0 ? '+' : ''}₹${netBal.toLocaleString('en-IN')}` : 'Total Parish Treasury Balance'}
+                </p>
               </div>
             </>
           );
