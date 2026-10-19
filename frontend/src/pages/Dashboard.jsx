@@ -24,7 +24,7 @@ import {
   UserCheck,
   ZoomIn
 } from 'lucide-react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line } from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, AreaChart, Area } from 'recharts';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -250,13 +250,16 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Visual Charts */}
+      {/* Visual Charts - 3D Styled */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Income vs Expenses Chart */}
-        <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
+        {/* Income vs Expenses 3D Bar Chart */}
+        <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">Financial Ledger Overview</h3>
+              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 shadow-xs"></span>
+                Financial Ledger Overview (3D)
+              </h3>
               <p className="text-xs text-slate-500 font-medium">Income, Expenses & Running Balance</p>
             </div>
             <TrendingUp className="w-5 h-5 text-indigo-600" />
@@ -264,22 +267,54 @@ export default function Dashboard() {
 
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={safeCharts.financialOverview}>
+              <BarChart data={safeCharts.financialOverview} margin={{ top: 15, right: 10, left: -10, bottom: 10 }}>
+                <defs>
+                  <filter id="dashBar3D" x="-20%" y="-10%" width="140%" height="130%">
+                    <feDropShadow dx="2" dy="5" stdDeviation="3" floodColor="#0f172a" floodOpacity="0.22" />
+                  </filter>
+                  <linearGradient id="dashIndigo3D" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#818cf8" />
+                    <stop offset="40%" stopColor="#4f46e5" />
+                    <stop offset="100%" stopColor="#312e81" />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} />
-                <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                <Tooltip />
-                <Bar dataKey="amount" fill="#4f46e5" radius={[8, 8, 0, 0]} />
+                <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} dy={5} />
+                <YAxis
+                  stroke="#64748b"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `₹${Number(v) >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}`}
+                />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      const val = payload[0].value || 0;
+                      return (
+                        <div className="bg-slate-900/95 backdrop-blur-md text-white p-2.5 rounded-xl shadow-xl border border-slate-700/60 text-xs min-w-[130px]">
+                          <p className="text-indigo-300 font-bold mb-1">{label}</p>
+                          <p className="text-white font-black text-sm">₹{val.toLocaleString('en-IN')}</p>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Bar dataKey="amount" fill="url(#dashIndigo3D)" filter="url(#dashBar3D)" radius={[8, 8, 2, 2]} maxBarSize={45} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Monthly Subscription Collection Trend */}
-        <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
+        {/* Monthly Subscription Collection 3D Area Trend */}
+        <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">Monthly Subscription Trend (₹50/Mo)</h3>
+              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shadow-xs"></span>
+                Monthly Subscription Trend (3D Glow)
+              </h3>
               <p className="text-xs text-slate-500 font-medium">Collection trajectory across recent months</p>
             </div>
             <CreditCard className="w-5 h-5 text-emerald-600" />
@@ -287,13 +322,51 @@ export default function Dashboard() {
 
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={safeCharts.monthlyCollectionChart}>
+              <AreaChart data={safeCharts.monthlyCollectionChart} margin={{ top: 15, right: 10, left: -10, bottom: 10 }}>
+                <defs>
+                  <filter id="dashAreaGlow" x="-10%" y="-10%" width="120%" height="130%">
+                    <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#10b981" floodOpacity="0.3" />
+                  </filter>
+                  <linearGradient id="dashSubArea3D" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
-                <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                <Tooltip />
-                <Line type="monotone" dataKey="amount" stroke="#10b981" strokeWidth={3} dot={{ r: 5 }} />
-              </LineChart>
+                <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} dy={5} />
+                <YAxis
+                  stroke="#64748b"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `₹${v}`}
+                />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      const val = payload[0].value || 0;
+                      return (
+                        <div className="bg-slate-900/95 backdrop-blur-md text-white p-2.5 rounded-xl shadow-xl border border-slate-700/60 text-xs min-w-[130px]">
+                          <p className="text-emerald-400 font-bold mb-1">{label}</p>
+                          <p className="text-white font-black text-sm">₹{val.toLocaleString('en-IN')}</p>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="amount"
+                  stroke="#10b981"
+                  strokeWidth={3.5}
+                  fillOpacity={1}
+                  fill="url(#dashSubArea3D)"
+                  filter="url(#dashAreaGlow)"
+                  dot={{ r: 4.5, fill: '#10b981', stroke: '#ffffff', strokeWidth: 2 }}
+                  activeDot={{ r: 6.5, fill: '#059669', stroke: '#ffffff', strokeWidth: 2.5 }}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { BarChart3, Download, FileSpreadsheet, FileText, TrendingUp, Users, CreditCard, CalendarCheck, Sparkles, Wallet, Calendar, Filter } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, CartesianGrid } from 'recharts';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -203,27 +203,48 @@ export default function Reports() {
     return chartArray;
   }, [reportsData, allSecretOfferings]);
 
+  const ZONE_3D_PALETTE = [
+    { id: 'zone3d_0', light: '#818cf8', base: '#4f46e5', dark: '#312e81', color: '#4f46e5' }, // Indigo
+    { id: 'zone3d_1', light: '#34d399', base: '#10b981', dark: '#065f46', color: '#10b981' }, // Emerald
+    { id: 'zone3d_2', light: '#fbbf24', base: '#f59e0b', dark: '#78350f', color: '#f59e0b' }, // Amber
+    { id: 'zone3d_3', light: '#f472b6', base: '#ec4899', dark: '#831843', color: '#ec4899' }, // Pink
+    { id: 'zone3d_4', light: '#a78bfa', base: '#8b5cf6', dark: '#4c1d95', color: '#8b5cf6' }, // Purple
+    { id: 'zone3d_5', light: '#22d3ee', base: '#06b6d4', dark: '#155e75', color: '#06b6d4' }, // Cyan
+    { id: 'zone3d_6', light: '#fb923c', base: '#f97316', dark: '#7c2d12', color: '#f97316' }, // Orange
+  ];
+
+  const [activeZoneIndex, setActiveZoneIndex] = useState(null);
+
   const zoneDistribution = React.useMemo(() => {
     const counts = {};
-    const colors = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f97316'];
 
     (reportsData.members || []).forEach(m => {
       const zoneName = m.anbiyamName || m.zone || 'Main Parish';
       counts[zoneName] = (counts[zoneName] || 0) + 1;
     });
 
-    const entries = Object.keys(counts).map((name, idx) => ({
-      name,
-      value: counts[name],
-      color: colors[idx % colors.length]
-    }));
+    const total = Object.values(counts).reduce((s, c) => s + c, 0) || 1;
 
-    if (entries.length === 0) {
-      return [];
-    }
+    const entries = Object.keys(counts).map((name, idx) => {
+      const p = ZONE_3D_PALETTE[idx % ZONE_3D_PALETTE.length];
+      const count = counts[name];
+      return {
+        name,
+        value: count,
+        color: p.color,
+        lightColor: p.light,
+        darkColor: p.dark,
+        gradId: p.id,
+        percent: Math.round((count / total) * 100)
+      };
+    }).sort((a, b) => b.value - a.value);
 
     return entries;
   }, [reportsData.members]);
+
+  const totalZoneMembers = React.useMemo(() => {
+    return zoneDistribution.reduce((acc, curr) => acc + curr.value, 0);
+  }, [zoneDistribution]);
 
   // Helper to ensure PDF page overflow handling
   const ensurePDFSpace = (doc, currentY, requiredHeight = 40) => {
@@ -1257,24 +1278,123 @@ export default function Reports() {
         })()}
       </div>
 
-      {/* Analytics Charts Grid */}
+      {/* Analytics Charts Grid - 3D Styled & Clean Layout Analysis */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Income vs Expense Bar Chart */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900">Financial Growth (Income vs Expense)</h3>
-            <span className="text-[10px] font-bold text-indigo-600 uppercase bg-indigo-50 px-2.5 py-1 rounded-md">{getFilterLabel()}</span>
+        {/* Income vs Expense 3D Bar Chart */}
+        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 shadow-xs"></span>
+                Financial Growth & Cashflow (3D Ledger)
+              </h3>
+              <p className="text-[11px] font-medium text-slate-500">Comparative income vs expenditure across months</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs"></span> Income
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-[10px] font-black border border-rose-200">
+                <span className="w-2 h-2 rounded-full bg-rose-500 shadow-xs"></span> Expense
+              </span>
+            </div>
           </div>
 
-          <div className="h-64 flex items-center justify-center">
+          <div className="h-72 w-full flex items-center justify-center">
             {monthlyFinanceChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyFinanceChartData}>
-                  <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} />
-                  <YAxis stroke="#94a3b8" fontSize={11} />
-                  <Tooltip />
-                  <Bar dataKey="Income" fill="#10b981" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="Expense" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+                <BarChart
+                  data={monthlyFinanceChartData}
+                  margin={{ top: 20, right: 15, left: -5, bottom: 15 }}
+                >
+                  <defs>
+                    {/* 3D Depth Filter */}
+                    <filter id="bar3DDepth" x="-20%" y="-10%" width="140%" height="130%">
+                      <feDropShadow dx="3" dy="6" stdDeviation="3.5" floodColor="#0f172a" floodOpacity="0.20" />
+                    </filter>
+                    {/* 3D Cylindrical Income Gradient */}
+                    <linearGradient id="income3DGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#6ee7b7" />
+                      <stop offset="35%" stopColor="#10b981" />
+                      <stop offset="100%" stopColor="#047857" />
+                    </linearGradient>
+                    {/* 3D Cylindrical Expense Gradient */}
+                    <linearGradient id="expense3DGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#fda4af" />
+                      <stop offset="35%" stopColor="#f43f5e" />
+                      <stop offset="100%" stopColor="#9f1239" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis
+                    dataKey="month"
+                    stroke="#94a3b8"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={{ stroke: '#e2e8f0' }}
+                    dy={6}
+                  />
+                  <YAxis
+                    stroke="#94a3b8"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => `₹${Number(v) >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}`}
+                  />
+                  <Tooltip
+                    content={({ active, payload, label }) => {
+                      if (active && payload && payload.length) {
+                        const inc = payload.find(p => p.dataKey === 'Income')?.value || 0;
+                        const exp = payload.find(p => p.dataKey === 'Expense')?.value || 0;
+                        const net = inc - exp;
+                        return (
+                          <div className="bg-slate-900/95 backdrop-blur-md text-white p-3 rounded-2xl shadow-2xl border border-slate-700/60 min-w-[170px] space-y-2">
+                            <div className="flex items-center justify-between border-b border-slate-700/60 pb-1.5">
+                              <span className="text-xs font-black text-indigo-300">{label}</span>
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200">Summary</span>
+                            </div>
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between items-center">
+                                <span className="text-slate-300 flex items-center gap-1.5 font-medium">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-400"></span> Income:
+                                </span>
+                                <span className="font-bold text-emerald-400">₹{inc.toLocaleString('en-IN')}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-slate-300 flex items-center gap-1.5 font-medium">
+                                  <span className="w-2 h-2 rounded-full bg-rose-400"></span> Expense:
+                                </span>
+                                <span className="font-bold text-rose-400">₹{exp.toLocaleString('en-IN')}</span>
+                              </div>
+                              <div className="pt-1.5 border-t border-slate-700/60 flex justify-between items-center">
+                                <span className="text-slate-400 font-medium">Net Flow:</span>
+                                <span className={net >= 0 ? 'font-black text-emerald-300' : 'font-black text-rose-400'}>
+                                  {net >= 0 ? '+' : ''}₹{net.toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar
+                    dataKey="Income"
+                    name="Income"
+                    fill="url(#income3DGrad)"
+                    filter="url(#bar3DDepth)"
+                    radius={[8, 8, 2, 2]}
+                    maxBarSize={38}
+                  />
+                  <Bar
+                    dataKey="Expense"
+                    name="Expense"
+                    fill="url(#expense3DGrad)"
+                    filter="url(#bar3DDepth)"
+                    radius={[8, 8, 2, 2]}
+                    maxBarSize={38}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -1285,40 +1405,144 @@ export default function Reports() {
           </div>
         </div>
 
-        {/* Member Zone Distribution Pie Chart */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900">Parish Youth Zone Distribution</h3>
-            <span className="text-[10px] font-bold text-emerald-600 uppercase bg-emerald-50 px-2.5 py-1 rounded-md">{zoneDistribution.length} Anbiyams</span>
+        {/* Member Zone Distribution 3D Donut & Clean Layout Analysis */}
+        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shadow-xs"></span>
+                Parish Youth Zone Distribution (3D Analysis)
+              </h3>
+              <p className="text-[11px] font-medium text-slate-500">Active membership breakdown across parish anbiyams</p>
+            </div>
+            <span className="text-[10px] font-extrabold text-emerald-700 uppercase bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+              {zoneDistribution.length} Anbiyams
+            </span>
           </div>
 
-          <div className="h-64 flex items-center justify-center">
-            {zoneDistribution.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={zoneDistribution}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={80}
-                    label
-                  >
-                    {zoneDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+          {zoneDistribution.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              {/* 3D Donut Chart Container with Center Badge */}
+              <div className="sm:col-span-6 relative flex items-center justify-center h-64">
+                <svg width="0" height="0" className="absolute">
+                  <defs>
+                    {/* 3D Donut Drop Shadow Filter */}
+                    <filter id="donut3DDepth" x="-20%" y="-20%" width="140%" height="140%">
+                      <feDropShadow dx="3" dy="8" stdDeviation="5" floodColor="#0f172a" floodOpacity="0.22" />
+                    </filter>
+                    {/* 3D Gradients for Each Slice */}
+                    {ZONE_3D_PALETTE.map((p) => (
+                      <linearGradient key={p.id} id={p.id} x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor={p.light} />
+                        <stop offset="45%" stopColor={p.base} />
+                        <stop offset="100%" stopColor={p.dark} />
+                      </linearGradient>
                     ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-slate-400 text-xs font-semibold">
-                No youth member records available for zone distribution
+                  </defs>
+                </svg>
+
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const item = payload[0].payload;
+                          return (
+                            <div className="bg-slate-900/95 backdrop-blur-md text-white p-3 rounded-2xl shadow-2xl border border-slate-700/60 min-w-[150px] space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: item.color }}></span>
+                                <span className="font-black text-xs text-slate-100">{item.name}</span>
+                              </div>
+                              <div className="pt-1 border-t border-slate-700/60 flex justify-between text-xs">
+                                <span className="text-slate-400">Members:</span>
+                                <span className="font-extrabold text-white">{item.value}</span>
+                              </div>
+                              <div className="flex justify-between text-xs">
+                                <span className="text-slate-400">Share:</span>
+                                <span className="font-extrabold text-indigo-300">{item.percent}%</span>
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Pie
+                      data={zoneDistribution}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={52}
+                      outerRadius={84}
+                      paddingAngle={3.5}
+                      filter="url(#donut3DDepth)"
+                      animationDuration={900}
+                    >
+                      {zoneDistribution.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={`url(#${entry.gradId})`}
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                          className="transition-transform duration-300 cursor-pointer"
+                        />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+
+                {/* Floating 3D Center Badge */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
+                  <span className="text-2xl font-black text-slate-900 leading-none">{totalZoneMembers}</span>
+                  <span className="text-[9.5px] font-bold text-indigo-600 mt-0.5">Members</span>
+                </div>
               </div>
-            )}
-          </div>
+
+              {/* Clean Roster Analysis - No Overlapping Labels, Full Points Visible */}
+              <div className="sm:col-span-6 max-h-64 overflow-y-auto pr-1 space-y-2">
+                {zoneDistribution.map((z, idx) => (
+                  <div
+                    key={z.name}
+                    className="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100/90 border border-slate-200/80 transition flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shadow-xs shrink-0"
+                          style={{ backgroundColor: z.color }}
+                        ></span>
+                        <span className="text-xs font-bold text-slate-800 truncate" title={z.name}>
+                          {z.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs font-black text-slate-900">{z.value}</span>
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">
+                          {z.percent}%
+                        </span>
+                      </div>
+                    </div>
+                    {/* Visual 3D Progress Track */}
+                    <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-700"
+                        style={{
+                          width: `${Math.max(z.percent, 4)}%`,
+                          background: `linear-gradient(90deg, ${z.lightColor}, ${z.color})`
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="h-64 flex items-center justify-center text-slate-400 text-xs font-semibold">
+              No youth member records available for zone distribution
+            </div>
+          )}
         </div>
       </div>
     </div>
