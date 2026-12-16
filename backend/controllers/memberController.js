@@ -202,26 +202,44 @@ const getMemberById = async (req, res) => {
   }
 };
 
-const validateMemberInput = (data) => {
-  if (!data.fullName || data.fullName.trim().length === 0) {
-    return 'Full Name is required.';
+const validateMemberInput = (data, { isUpdate = false } = {}) => {
+  if (!isUpdate || data.fullName !== undefined) {
+    if (!data.fullName || typeof data.fullName !== 'string' || data.fullName.trim().length === 0) {
+      return 'Full Name is required.';
+    }
+    if (data.fullName.trim().length > 50) {
+      return 'Full Name cannot exceed 50 characters.';
+    }
   }
-  if (data.fullName.trim().length > 50) {
-    return 'Full Name cannot exceed 50 characters.';
-  }
-  if (data.baptismName && data.baptismName.trim().length > 50) {
+  if (data.baptismName && typeof data.baptismName === 'string' && data.baptismName.trim().length > 50) {
     return 'Baptism Name cannot exceed 50 characters.';
   }
-  if (!data.dob) {
-    return 'Date of Birth is required.';
+  if (!isUpdate || data.dob !== undefined) {
+    if (!data.dob || isNaN(new Date(data.dob).getTime())) {
+      return 'Valid Date of Birth is required.';
+    }
+    if (new Date(data.dob) > new Date()) {
+      return 'Date of Birth cannot be in the future.';
+    }
   }
-  if (!data.mobileNumber || !/^\d{10}$/.test(data.mobileNumber.trim())) {
-    return 'Mobile Number is mandatory and must be exactly 10 numeric digits.';
+  if (!isUpdate || data.mobileNumber !== undefined) {
+    if (!data.mobileNumber || !/^\d{10}$/.test(String(data.mobileNumber).trim())) {
+      return 'Mobile Number is mandatory and must be exactly 10 numeric digits.';
+    }
   }
-  if (data.address && data.address.trim().length > 150) {
+  if (data.whatsappNumber && String(data.whatsappNumber).trim() !== '' && !/^\d{10}$/.test(String(data.whatsappNumber).trim())) {
+    return 'WhatsApp Number must be exactly 10 numeric digits.';
+  }
+  if (data.email && String(data.email).trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.email).trim())) {
+    return 'Please enter a valid Email Address.';
+  }
+  if (data.pincode && String(data.pincode).trim() !== '' && !/^\d{6}$/.test(String(data.pincode).trim())) {
+    return 'Pincode must be exactly 6 numeric digits.';
+  }
+  if (data.address && typeof data.address === 'string' && data.address.trim().length > 150) {
     return 'Address cannot exceed 150 characters.';
   }
-  if (data.notes && data.notes.trim().length > 150) {
+  if (data.notes && typeof data.notes === 'string' && data.notes.trim().length > 150) {
     return 'Notes cannot exceed 150 characters.';
   }
   return null;
@@ -286,13 +304,8 @@ const updateMember = async (req, res) => {
       delete data.memberId;
     }
 
-    if (data.fullName || data.mobileNumber || data.address) {
-      const errMsg = validateMemberInput({
-        fullName: data.fullName || 'Member',
-        dob: data.dob || '2000-01-01',
-        mobileNumber: data.mobileNumber || '9876543210',
-        ...data
-      });
+    if (!data.removePhoto && Object.keys(data).some(k => ['fullName', 'baptismName', 'dob', 'mobileNumber', 'whatsappNumber', 'email', 'pincode', 'address', 'notes'].includes(k))) {
+      const errMsg = validateMemberInput(data, { isUpdate: true });
       if (errMsg) {
         return res.status(400).json({ success: false, message: errMsg });
       }

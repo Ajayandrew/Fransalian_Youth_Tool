@@ -119,8 +119,12 @@ export default function QRScannerModal({ isOpen, onClose, members = [], attendan
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
-    if (!manualInput) return;
-    processScannedCode(manualInput);
+    const trimmed = (manualInput || '').trim();
+    if (!trimmed) {
+      toast.error('Please scan or enter a Member ID.');
+      return;
+    }
+    processScannedCode(trimmed);
     setManualInput('');
   };
 
@@ -188,6 +192,8 @@ export default function QRScannerModal({ isOpen, onClose, members = [], attendan
           <div className="flex gap-2">
             <input
               type="text"
+              required
+              maxLength={50}
               placeholder="Scan or type Member ID (e.g. FY-MEM-001)"
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}

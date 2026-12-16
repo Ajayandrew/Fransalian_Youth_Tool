@@ -88,6 +88,12 @@ export default function Events() {
   const handleBannerChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (!file.type.startsWith('image/')) {
+        return toast.error('Please select a valid image file.');
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return toast.error('Banner image size must be under 5 MB.');
+      }
       setBannerFile(file);
       setBannerPreview(URL.createObjectURL(file));
     }
@@ -110,8 +116,14 @@ export default function Events() {
     if (formData.coordinator && formData.coordinator.trim().length > 50) {
       return toast.error('Lead Coordinator name cannot exceed 50 characters.');
     }
-    if (!formData.date) {
-      return toast.error('Event Date is required.');
+    if (!formData.date || isNaN(new Date(formData.date).getTime())) {
+      return toast.error('Valid Event Date is required.');
+    }
+    if (formData.budget !== '' && formData.budget !== null && formData.budget !== undefined) {
+      const parsedBudget = Number(formData.budget);
+      if (!Number.isFinite(parsedBudget) || parsedBudget < 0 || parsedBudget > 10000000) {
+        return toast.error('Budget must be a valid non-negative number (₹0 – ₹1,00,00,000).');
+      }
     }
 
     try {
@@ -471,7 +483,7 @@ export default function Events() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-600 mb-1">Event Date</label>
+                  <label className="block text-slate-600 mb-1">Event Date *</label>
                   <input
                     type="date"
                     required
@@ -485,6 +497,7 @@ export default function Events() {
                   <label className="block text-slate-600 mb-1">Time</label>
                   <input
                     type="text"
+                    maxLength={50}
                     value={formData.time}
                     onChange={(e) => setFormData({ ...formData, time: e.target.value })}
                     placeholder="10:00 AM - 04:00 PM"
@@ -498,6 +511,9 @@ export default function Events() {
                   <label className="block text-slate-600 mb-1">Budget Allocation (₹)</label>
                   <input
                     type="number"
+                    min="0"
+                    max="10000000"
+                    step="1"
                     value={formData.budget}
                     onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                     placeholder="5000"
@@ -509,6 +525,7 @@ export default function Events() {
                   <label className="block text-slate-600 mb-1">Lead Coordinator</label>
                   <input
                     type="text"
+                    maxLength={50}
                     value={formData.coordinator}
                     onChange={(e) => setFormData({ ...formData, coordinator: e.target.value })}
                     placeholder="e.g., David Raj"

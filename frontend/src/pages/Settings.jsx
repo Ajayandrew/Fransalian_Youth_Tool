@@ -124,6 +124,23 @@ export default function Settings() {
     if (e && e.preventDefault) e.preventDefault();
     if (!canEdit) return toast.error('Only Admin can update organization settings.');
 
+    if (!settings.churchName || !settings.churchName.trim()) {
+      return toast.error('Parish / Church Name is required.');
+    }
+    if (!settings.youthName || !settings.youthName.trim()) {
+      return toast.error('Youth Association Name is required.');
+    }
+    if (settings.pincode && String(settings.pincode).trim() !== '' && !/^\d{6}$/.test(String(settings.pincode).trim())) {
+      return toast.error('Pincode must be exactly 6 numeric digits.');
+    }
+    if (settings.contactEmail && String(settings.contactEmail).trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(settings.contactEmail).trim())) {
+      return toast.error('Please enter a valid Contact Email.');
+    }
+    const subAmt = Number(settings.subscriptionAmount);
+    if (!Number.isFinite(subAmt) || subAmt < 1 || subAmt > 10000) {
+      return toast.error('Default Monthly Subscription must be between ₹1 and ₹10,000.');
+    }
+
     const loadingToast = toast.loading('Saving Organization Settings...');
     setSavingSettings(true);
 
@@ -166,9 +183,15 @@ export default function Settings() {
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
-    if (!profileEmail) return toast.error('Email address cannot be empty.');
+    const cleanEmail = (profileEmail || '').trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return toast.error('Please enter a valid login Email address.');
+    }
+    if (newPasswordInput && (newPasswordInput.length < 6 || newPasswordInput.length > 100)) {
+      return toast.error('New password must be between 6 and 100 characters.');
+    }
     try {
-      await updateUserProfile(profileEmail, newPasswordInput, profileBloodGroup);
+      await updateUserProfile(cleanEmail, newPasswordInput, profileBloodGroup);
       setNewPasswordInput('');
     } catch (err) {
       toast.error('Failed to update credentials.');
@@ -275,9 +298,11 @@ export default function Settings() {
               <div className="relative">
                 <input
                   type="password"
+                  minLength={6}
+                  maxLength={100}
                   value={newPasswordInput}
                   onChange={(e) => setNewPasswordInput(e.target.value)}
-                  placeholder="Enter new password"
+                  placeholder="Enter new password (min 6 chars)"
                   className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -399,9 +424,10 @@ export default function Settings() {
                 <label className="block text-slate-600 mb-1">Pincode</label>
                 <input
                   type="text"
+                  maxLength={6}
                   disabled={!canEdit}
                   value={settings.pincode || ''}
-                  onChange={(e) => setSettings({ ...settings, pincode: e.target.value })}
+                  onChange={(e) => setSettings({ ...settings, pincode: e.target.value.replace(/\D/g, '') })}
                   placeholder="600004"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
@@ -654,6 +680,7 @@ export default function Settings() {
                 <input
                   type="tel"
                   id="testPhoneInput"
+                  maxLength={15}
                   placeholder="10-digit mobile number"
                   defaultValue={user?.mobileNumber || user?.phone || ''}
                   className="px-3 py-2 bg-white border border-sky-300 rounded-xl text-xs font-bold w-full sm:w-48 focus:outline-none"
@@ -662,8 +689,10 @@ export default function Settings() {
                   type="button"
                   onClick={async () => {
                     const phoneEl = document.getElementById('testPhoneInput');
-                    const phoneVal = phoneEl ? phoneEl.value.trim() : '';
-                    if (!phoneVal) return toast.error('Enter a mobile number to test.');
+                    const phoneVal = phoneEl ? phoneEl.value.replace(/\s+/g, '').trim() : '';
+                    if (!phoneVal || !/^\+?\d{10,15}$/.test(phoneVal)) {
+                      return toast.error('Enter a valid 10-digit mobile number to test.');
+                    }
                     toast.loading('Sending test SMS...', { id: 'sms-test' });
                     try {
                       const res = await axios.post('/api/settings/test-sms', { phone: phoneVal });
@@ -695,9 +724,13 @@ export default function Settings() {
             <label className="block text-slate-600 mb-1">Default Monthly Member Contribution (₹)</label>
             <input
               type="number"
+              required
+              min="1"
+              max="10000"
+              step="1"
               disabled={!canEdit}
               value={settings.subscriptionAmount}
-              onChange={(e) => setSettings({ ...settings, subscriptionAmount: Number(e.target.value) })}
+              onChange={(e) => setSettings({ ...settings, subscriptionAmount: e.target.value === '' ? '' : Number(e.target.value) })}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             />
             <p className="text-[11px] text-slate-400 font-medium mt-1">This standard monthly fee applies to all youth members unless customized.</p>

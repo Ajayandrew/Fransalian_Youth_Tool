@@ -50,9 +50,10 @@ export default function Subscriptions() {
   const [showModal, setShowModal] = useState(false);
   const [payMemberName, setPayMemberName] = useState('');
   const [selectedMonths, setSelectedMonths] = useState([selectedMonth]);
-  const [payAmount, setPayAmount] = useState(50);
+  const [payAmount, setPayAmount] = useState('');
   const [payMode, setPayMode] = useState('Cash');
   const [payRemarks, setPayRemarks] = useState('Monthly Subscription Collected');
+  const [modalPaidMonths, setModalPaidMonths] = useState([]);
   const [shareOption, setShareOption] = useState('modal'); // 'modal' | 'whatsapp' | 'sms'
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -212,72 +213,43 @@ export default function Subscriptions() {
     fetchSubscriptions();
   }, [selectedMonth, selectedYear, search, statusFilter]);
 
-  // Open Payment modal with smart pre-selection of months
+  // Open Payment modal: require selecting a member first (unless opened from a row), then clicking months to pay
   const openCollectModal = (memberName) => {
-    const targetName = memberName || membersList[0]?.fullName || '';
+    const targetName = typeof memberName === 'string' ? memberName.trim() : '';
     setPayMemberName(targetName);
-
-    // Find member record to see already paid months
-    const subRecord = (subscriptionsData.subscriptions || []).find(
-      s => s.memberName.trim().toLowerCase() === targetName.trim().toLowerCase()
-    );
-    const paidMonths = subRecord?.paidMonths || [];
-
-    // Pre-select the current viewing month if not already paid, or first unpaid month
-    const initialMonths = [];
-    if (!paidMonths.some(pm => pm.toLowerCase() === selectedMonth.toLowerCase())) {
-      initialMonths.push(selectedMonth);
-    } else {
-      const firstUnpaid = allMonthsList.find(m => !paidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
-      if (firstUnpaid) initialMonths.push(firstUnpaid);
-    }
-
-    setSelectedMonths(initialMonths);
-    setPayAmount(initialMonths.length * (subscriptionsData.defaultSubsAmount || 50));
-    setPayRemarks(initialMonths.length > 1 ? `₹50 × ${initialMonths.length} months subscription` : 'Monthly Subscription Collected');
+    setSelectedMonths([]);
+    setPayAmount('');
+    setPayRemarks('Monthly Subscription Collected');
     setShowModal(true);
   };
 
-  // When member changes in modal, refresh unpaid month suggestions
+  // When member changes in modal, reset selected months so user explicitly picks months for that member
   const handleMemberChangeInModal = (targetName) => {
     setPayMemberName(targetName);
-    const subRecord = (subscriptionsData.subscriptions || []).find(
-      s => s.memberName.trim().toLowerCase() === targetName.trim().toLowerCase()
-    );
-    const paidMonths = subRecord?.paidMonths || [];
-
-    const initialMonths = [];
-    if (!paidMonths.some(pm => pm.toLowerCase() === selectedMonth.toLowerCase())) {
-      initialMonths.push(selectedMonth);
-    } else {
-      const firstUnpaid = allMonthsList.find(m => !paidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
-      if (firstUnpaid) initialMonths.push(firstUnpaid);
-    }
-
-    setSelectedMonths(initialMonths);
-    setPayAmount(initialMonths.length * (subscriptionsData.defaultSubsAmount || 50));
+    setSelectedMonths([]);
+    setPayAmount('');
+    setPayRemarks('Monthly Subscription Collected');
   };
 
   const toggleMonthSelection = (m) => {
+    if (!payMemberName || !payMemberName.trim()) {
+      toast.error('Please select a member first.');
+      return;
+    }
     const isAlreadyPaid = currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase());
     if (isAlreadyPaid) {
       toast.error(`${m} is already paid.`);
       return;
     }
-    let updated = [];
-    if (selectedMonths.includes(m)) {
-      if (selectedMonths.length === 1) {
-        toast.error('At least one month must be selected.');
-        return;
-      }
-      updated = selectedMonths.filter(item => item !== m);
-    } else {
-      updated = [...selectedMonths, m];
-    }
+    const updated = selectedMonths.includes(m)
+      ? selectedMonths.filter(item => item !== m)
+      : [...selectedMonths, m];
+
+    const unitAmount = subscriptionsData.defaultSubsAmount || 50;
     setSelectedMonths(updated);
-    setPayAmount(updated.length * (subscriptionsData.defaultSubsAmount || 50));
+    setPayAmount(updated.length > 0 ? updated.length * unitAmount : '');
     if (updated.length > 1) {
-      setPayRemarks(`₹50 × ${updated.length} months subscription`);
+      setPayRemarks(`₹${unitAmount} × ${updated.length} months subscription`);
     } else {
       setPayRemarks('Monthly Subscription Collected');
     }
@@ -285,8 +257,18 @@ export default function Subscriptions() {
 
   const handleMarkPaid = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!payMemberName || !payMemberName.trim()) return toast.error('Select a member.');
-    if (!selectedMonths.length) return toast.error('Please select at least one unpaid month.');
+    if (!payMemberName || !payMemberName.trim()) {
+      return toast.error('Please select a member first.');
+    }
+    const isValidMember = membersList.some(
+      m => (m.fullName || '').trim().toLowerCase() === payMemberName.trim().toLowerCase()
+    );
+    if (!isValidMember) {
+      return toast.error('Please select a valid member from the dropdown.');
+    }
+    if (!selectedMonths.length) {
+      return toast.error('Please click on at least one unpaid month to pay.');
+    }
 
     const duplicateSelected = selectedMonths.filter(m =>
       currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase())
@@ -440,11 +422,34 @@ export default function Subscriptions() {
     pendingCollection: unpaidSubs.length * 50
   };
 
-  // Get currently selected member's paid months for the modal view
-  const currentModalMemberSub = allSubList.find(
-    s => s.memberName.trim().toLowerCase() === payMemberName.trim().toLowerCase()
-  );
-  const currentModalPaidMonths = currentModalMemberSub?.paidMonths || [];
+  // Get currently selected member's paid months (use table row if unfiltered, or fetch history when filtered)
+  const currentModalMemberSub = payMemberName
+    ? allSubList.find(s => s.memberName.trim().toLowerCase() === payMemberName.trim().toLowerCase())
+    : null;
+  const currentModalPaidMonths = currentModalMemberSub?.paidMonths || modalPaidMonths;
+
+  useEffect(() => {
+    if (!showModal || !payMemberName) {
+      setModalPaidMonths([]);
+      return;
+    }
+    if (currentModalMemberSub?.paidMonths) {
+      setModalPaidMonths(currentModalMemberSub.paidMonths);
+      return;
+    }
+    let active = true;
+    axios.get('/api/subscriptions/history', { params: { memberName: payMemberName } })
+      .then(res => {
+        if (active && res.data?.success) {
+          const paid = (res.data.subscriptions || [])
+            .filter(s => (s.status || '').toLowerCase() === 'paid' && s.month)
+            .map(s => s.month.trim());
+          setModalPaidMonths(paid);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [showModal, payMemberName, currentModalMemberSub]);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
@@ -746,93 +751,112 @@ export default function Subscriptions() {
             <form onSubmit={handleMarkPaid} className="space-y-4 text-xs font-semibold">
               {/* Member Selector */}
               <div>
-                <label className="block text-slate-600 mb-1.5">Select Member</label>
+                <label className="block text-slate-600 mb-1.5">1. Select Member *</label>
                 <select
+                  required
                   value={payMemberName}
                   onChange={(e) => handleMemberChangeInModal(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-bold focus:outline-none focus:border-indigo-600"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl font-bold focus:outline-none focus:border-indigo-600 ${
+                    !payMemberName ? 'border-amber-300 text-slate-500' : 'border-slate-200 text-slate-900'
+                  }`}
                 >
+                  <option value="">-- Select Member --</option>
                   {membersList.map(m => (
                     <option key={m._id} value={m.fullName}>
                       {m.fullName} {m.mobileNumber ? `(${m.mobileNumber})` : ''}
                     </option>
                   ))}
                 </select>
+                {!payMemberName && (
+                  <p className="text-[10px] text-amber-600 font-bold mt-1">
+                    Step 1: Choose a member first to unlock month selection.
+                  </p>
+                )}
               </div>
 
               {/* Month Selection Grid */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-slate-600">
-                    Select Months to Settle <span className="text-indigo-600 font-bold">({selectedMonths.length} selected)</span>
+                    2. Click Month(s) to Pay <span className="text-indigo-600 font-bold">({selectedMonths.length} selected)</span>
                   </label>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
+                      disabled={!payMemberName}
                       onClick={() => {
+                        if (!payMemberName) return toast.error('Please select a member first.');
                         const unpaidOnly = allMonthsList.filter(m => !currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
                         if (!unpaidOnly.length) {
                           toast.success('All 12 months are already paid for this member.');
                         }
+                        const unitAmount = subscriptionsData.defaultSubsAmount || 50;
                         setSelectedMonths(unpaidOnly);
-                        setPayAmount(unpaidOnly.length * (subscriptionsData.defaultSubsAmount || 50));
+                        setPayAmount(unpaidOnly.length > 0 ? unpaidOnly.length * unitAmount : '');
+                        setPayRemarks(unpaidOnly.length > 1 ? `₹${unitAmount} × ${unpaidOnly.length} months subscription` : 'Monthly Subscription Collected');
                       }}
-                      className="text-[10px] text-indigo-600 hover:underline font-bold px-1.5 py-0.5"
+                      className="text-[10px] text-indigo-600 hover:underline font-bold px-1.5 py-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Select Unpaid
                     </button>
                     <span className="text-slate-300">|</span>
                     <button
                       type="button"
+                      disabled={!payMemberName}
                       onClick={() => {
-                        const firstUnpaid = allMonthsList.find(m => !currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
-                        const resetMonths = firstUnpaid ? [firstUnpaid] : [];
-                        setSelectedMonths(resetMonths);
-                        setPayAmount(resetMonths.length * (subscriptionsData.defaultSubsAmount || 50));
+                        setSelectedMonths([]);
+                        setPayAmount('');
+                        setPayRemarks('Monthly Subscription Collected');
                       }}
-                      className="text-[10px] text-slate-500 hover:underline font-bold px-1.5 py-0.5"
+                      className="text-[10px] text-slate-500 hover:underline font-bold px-1.5 py-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Reset
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl max-h-48 overflow-y-auto">
-                  {allMonthsList.map(m => {
-                    const monthShort = m.split(' ')[0];
-                    const isSelected = selectedMonths.includes(m);
-                    const isAlreadyPaid = currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase());
-                    const isCurrent = m.toLowerCase() === realTimeCurrentMonth.toLowerCase();
+                {!payMemberName ? (
+                  <div className="p-4 bg-slate-50 border border-dashed border-slate-300 rounded-2xl text-center text-[11px] text-slate-500 font-bold">
+                    Please select a member above first, then click on the month(s) to pay.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl max-h-48 overflow-y-auto">
+                    {allMonthsList.map(m => {
+                      const monthShort = m.split(' ')[0];
+                      const isSelected = selectedMonths.includes(m);
+                      const isAlreadyPaid = currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase());
+                      const isCurrent = m.toLowerCase() === realTimeCurrentMonth.toLowerCase();
 
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        disabled={isAlreadyPaid}
-                        onClick={() => toggleMonthSelection(m)}
-                        className={`p-2 rounded-xl text-left border transition flex flex-col justify-between ${
-                          isSelected
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                            : isAlreadyPaid
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 opacity-75 cursor-not-allowed'
-                            : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-xs font-bold">{monthShort}</span>
-                          {isSelected ? (
-                            <Check className="w-3.5 h-3.5" />
-                          ) : isAlreadyPaid ? (
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          ) : null}
-                        </div>
-                        <span className={`text-[9px] font-semibold mt-1 ${isSelected ? 'text-indigo-100' : isAlreadyPaid ? 'text-emerald-600' : isCurrent ? 'text-indigo-600' : 'text-slate-400'}`}>
-                          {isAlreadyPaid ? 'Paid' : isCurrent ? 'Active' : 'Unpaid'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          disabled={isAlreadyPaid}
+                          onClick={() => toggleMonthSelection(m)}
+                          className={`p-2 rounded-xl text-left border transition flex flex-col justify-between ${
+                            isSelected
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                              : isAlreadyPaid
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 opacity-75 cursor-not-allowed'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span className="text-xs font-bold">{monthShort}</span>
+                            {isSelected ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : isAlreadyPaid ? (
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            ) : null}
+                          </div>
+                          <span className={`text-[9px] font-semibold mt-1 ${isSelected ? 'text-indigo-100' : isAlreadyPaid ? 'text-emerald-600' : isCurrent ? 'text-indigo-600' : 'text-slate-400'}`}>
+                            {isAlreadyPaid ? 'Paid' : isCurrent ? 'Active' : 'Unpaid'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Amount & Mode */}
@@ -845,9 +869,11 @@ export default function Subscriptions() {
                     min="1"
                     max="100000"
                     step="1"
+                    disabled={!payMemberName || selectedMonths.length === 0}
+                    placeholder="Select month(s) first"
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-black text-sm focus:outline-none focus:border-indigo-600"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-black text-sm focus:outline-none focus:border-indigo-600 disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                   <p className="text-[10px] text-slate-400 mt-0.5">₹50 × {selectedMonths.length} month(s)</p>
                 </div>
@@ -926,7 +952,7 @@ export default function Subscriptions() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || selectedMonths.length === 0}
+                  disabled={isSubmitting || !payMemberName || selectedMonths.length === 0}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md shadow-emerald-600/20 transition disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {isSubmitting ? 'Recording...' : `Confirm Payment (₹${payAmount})`}

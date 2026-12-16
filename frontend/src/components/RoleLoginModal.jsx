@@ -88,11 +88,14 @@ export default function RoleLoginModal({ isOpen, onClose, initialRole = 'Admin' 
 
   const handleSubmitLogin = async (e) => {
     e.preventDefault();
-    if (!emailInput) return toast.error('Please enter User ID / Email.');
+    const cleanEmail = (emailInput || '').trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return toast.error('Please enter a valid Email Address.');
+    }
     if (!passwordInput) return toast.error('Please enter your Password.');
 
     try {
-      const res = await login(emailInput, passwordInput);
+      const res = await login(cleanEmail, passwordInput);
       if (res && res.success) {
         onClose();
       }

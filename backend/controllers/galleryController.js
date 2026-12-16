@@ -21,18 +21,32 @@ const getAlbums = async (req, res) => {
 const uploadPhotoToAlbum = async (req, res) => {
   try {
     const { albumTitle, category, caption } = req.body;
-    let photoUrl = '';
+    if (!albumTitle || typeof albumTitle !== 'string' || !albumTitle.trim()) {
+      return res.status(400).json({ success: false, message: 'Album title is required.' });
+    }
+    if (albumTitle.trim().length > 80) {
+      return res.status(400).json({ success: false, message: 'Album title cannot exceed 80 characters.' });
+    }
+    if (caption && typeof caption === 'string' && caption.trim().length > 200) {
+      return res.status(400).json({ success: false, message: 'Caption cannot exceed 200 characters.' });
+    }
 
+    let photoUrl = '';
     if (req.file) {
       photoUrl = req.file.dataUrl || `/uploads/${req.file.filename}`;
-    } else if (req.body.photoUrl) {
-      photoUrl = req.body.photoUrl;
+    } else if (req.body.photoUrl && typeof req.body.photoUrl === 'string' && req.body.photoUrl.trim()) {
+      const cleanUrl = req.body.photoUrl.trim();
+      if (!/^(https?:\/\/|\/uploads\/|data:image\/)/i.test(cleanUrl)) {
+        return res.status(400).json({ success: false, message: 'Please provide a valid image URL (http/https).' });
+      }
+      photoUrl = cleanUrl;
     } else {
       return res.status(400).json({ success: false, message: 'Photo file or URL is required.' });
     }
 
-    const title = albumTitle || 'Youth Event Album';
-    const cat = category || 'General';
+    const title = albumTitle.trim();
+    const cat = (typeof category === 'string' && category.trim()) ? category.trim() : 'General';
+    const cleanCaption = (typeof caption === 'string' && caption.trim()) ? caption.trim() : title;
 
     if (getIsInMemory()) {
       let album = memoryStore.albums.find(a => a.albumTitle.toLowerCase() === title.toLowerCase());
@@ -45,13 +59,13 @@ const uploadPhotoToAlbum = async (req, res) => {
         };
         memoryStore.albums.unshift(album);
       }
-      album.photos.unshift({ url: photoUrl, caption: caption || title, uploadedAt: new Date() });
+      album.photos.unshift({ url: photoUrl, caption: cleanCaption, uploadedAt: new Date() });
     } else {
       let album = await Gallery.findOne({ albumTitle: title });
       if (!album) {
         album = await Gallery.create({ albumTitle: title, category: cat, photos: [] });
       }
-      album.photos.unshift({ url: photoUrl, caption: caption || title, uploadedAt: new Date() });
+      album.photos.unshift({ url: photoUrl, caption: cleanCaption, uploadedAt: new Date() });
       await album.save();
     }
     savePersistentStore();

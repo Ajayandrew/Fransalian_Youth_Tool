@@ -92,12 +92,13 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
-      return toast.error('Please enter email and password.');
+    const cleanEmail = (email || '').trim();
+    if (!cleanEmail || !password) {
+      return toast.error('Please enter email/role and password.');
     }
     setSubmitting(true);
     try {
-      const res = await login(email, password);
+      const res = await login(cleanEmail, password);
       if (res?.success) {
         navigate('/');
       }

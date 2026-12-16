@@ -152,8 +152,14 @@ export default function Attendance() {
     if (meetingName.trim().length > 50) {
       return toast.error('Meeting Name cannot exceed 50 characters.');
     }
+    if (!meetingDate || isNaN(new Date(meetingDate).getTime())) {
+      return toast.error('Please select a valid Meeting Date.');
+    }
     if (meetingNotes && meetingNotes.trim().length > 150) {
       return toast.error('Meeting Notes cannot exceed 150 characters.');
+    }
+    if (!members || members.length === 0) {
+      return toast.error('No registered members found to record attendance.');
     }
 
     try {
@@ -420,9 +426,10 @@ export default function Attendance() {
           </div>
 
           <div>
-            <label className="block text-slate-600 mb-1">Meeting Date</label>
+            <label className="block text-slate-600 mb-1">Meeting Date *</label>
             <input
               type="date"
+              required
               disabled={isLockedView}
               value={meetingDate}
               onChange={(e) => setMeetingDate(e.target.value)}

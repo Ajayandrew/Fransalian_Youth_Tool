@@ -56,11 +56,27 @@ const updateSettings = async (req, res) => {
 
     const fileList = req.files && Array.isArray(req.files) ? req.files : (req.file ? [req.file] : []);
 
+    if (typeof data.churchName === 'string' && !data.churchName.trim()) {
+      return res.status(400).json({ success: false, message: 'Parish / Church Name cannot be empty.' });
+    }
+    if (typeof data.youthName === 'string' && !data.youthName.trim()) {
+      return res.status(400).json({ success: false, message: 'Youth Association Name cannot be empty.' });
+    }
+    if (data.pincode && String(data.pincode).trim() !== '' && !/^\d{6}$/.test(String(data.pincode).trim())) {
+      return res.status(400).json({ success: false, message: 'Pincode must be exactly 6 digits.' });
+    }
+    if (data.contactEmail && String(data.contactEmail).trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.contactEmail).trim())) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid Contact Email.' });
+    }
     if (typeof data.anbiyams === 'string') {
       data.anbiyams = data.anbiyams.split(',').map(s => s.trim()).filter(Boolean);
     }
-    if (data.subscriptionAmount !== undefined) {
-      data.subscriptionAmount = Number(data.subscriptionAmount) || 50;
+    if (data.subscriptionAmount !== undefined && data.subscriptionAmount !== '') {
+      const parsedSubAmt = Number(data.subscriptionAmount);
+      if (!Number.isFinite(parsedSubAmt) || parsedSubAmt < 1 || parsedSubAmt > 10000) {
+        return res.status(400).json({ success: false, message: 'Subscription amount must be between ₹1 and ₹10,000.' });
+      }
+      data.subscriptionAmount = parsedSubAmt;
     }
 
     for (const f of fileList) {
@@ -145,10 +161,13 @@ const resetData = async (req, res) => {
 const addAnbiyam = async (req, res) => {
   try {
     const { anbiyamName } = req.body;
-    if (!anbiyamName || !anbiyamName.trim()) {
+    if (!anbiyamName || typeof anbiyamName !== 'string' || !anbiyamName.trim()) {
       return res.status(400).json({ success: false, message: 'Anbiyam Name is required.' });
     }
     const cleanName = anbiyamName.trim();
+    if (cleanName.length > 60) {
+      return res.status(400).json({ success: false, message: 'Anbiyam Name cannot exceed 60 characters.' });
+    }
 
     let settingsObj = memoryStore.settings || defaultSettings;
     let currentAnbiyams = Array.isArray(settingsObj.anbiyams) ? [...settingsObj.anbiyams] : ['St. Francis Xavier Anbiyam', 'St. Antony Anbiyam', 'Mother Teresa Anbiyam', 'St. Jude Anbiyam'];
@@ -177,8 +196,12 @@ const addAnbiyam = async (req, res) => {
 const testSMS = async (req, res) => {
   try {
     const { phone } = req.body;
+    const cleanPhone = typeof phone === 'string' ? phone.replace(/\s+/g, '').trim() : '';
+    if (!cleanPhone || !/^\+?\d{10,15}$/.test(cleanPhone)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit mobile number.' });
+    }
     const { sendTestSMS } = require('../services/smsService');
-    const result = await sendTestSMS(phone);
+    const result = await sendTestSMS(cleanPhone);
 
     if (result.success) {
       return res.json({ success: true, message: result.message });

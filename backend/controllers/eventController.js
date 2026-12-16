@@ -42,12 +42,50 @@ const getEvents = async (req, res) => {
   }
 };
 
+const validateEventPayload = (data, { isUpdate = false } = {}) => {
+  if (!isUpdate || data.eventName !== undefined) {
+    if (!data.eventName || typeof data.eventName !== 'string' || !data.eventName.trim()) {
+      return 'Event Name and Date are required.';
+    }
+    if (data.eventName.trim().length > 100) {
+      return 'Event Name cannot exceed 100 characters.';
+    }
+  }
+  if (!isUpdate || data.date !== undefined) {
+    if (!data.date || typeof data.date !== 'string' || isNaN(new Date(data.date).getTime())) {
+      return 'Please provide a valid Event Date.';
+    }
+  }
+  if (data.description && typeof data.description === 'string' && data.description.trim().length > 300) {
+    return 'Description cannot exceed 300 characters.';
+  }
+  if (data.venue && typeof data.venue === 'string' && data.venue.trim().length > 150) {
+    return 'Venue Location cannot exceed 150 characters.';
+  }
+  if (data.coordinator && typeof data.coordinator === 'string' && data.coordinator.trim().length > 60) {
+    return 'Coordinator name cannot exceed 60 characters.';
+  }
+  if (data.budget !== undefined && data.budget !== null && data.budget !== '') {
+    const numBudget = Number(data.budget);
+    if (!Number.isFinite(numBudget) || numBudget < 0 || numBudget > 10000000) {
+      return 'Budget must be a valid non-negative amount.';
+    }
+  }
+  if (data.status !== undefined && !['Upcoming', 'Completed'].includes(data.status)) {
+    return 'Invalid event status.';
+  }
+  return null;
+};
+
 const createEvent = async (req, res) => {
   try {
-    const data = req.body;
-    if (!data.eventName || !data.date) {
-      return res.status(400).json({ success: false, message: 'Event Name and Date are required.' });
+    const data = { ...req.body };
+    const errMsg = validateEventPayload(data, { isUpdate: false });
+    if (errMsg) {
+      return res.status(400).json({ success: false, message: errMsg });
     }
+    data.eventName = data.eventName.trim();
+    if (data.budget !== undefined && data.budget !== '') data.budget = Number(data.budget);
 
     if (req.file) {
       data.bannerImage = req.file.dataUrl || `/uploads/${req.file.filename}`;
@@ -78,7 +116,13 @@ const createEvent = async (req, res) => {
 const updateEvent = async (req, res) => {
   try {
     const { id } = req.params;
-    const data = req.body;
+    const data = { ...req.body };
+    const errMsg = validateEventPayload(data, { isUpdate: true });
+    if (errMsg) {
+      return res.status(400).json({ success: false, message: errMsg });
+    }
+    if (typeof data.eventName === 'string') data.eventName = data.eventName.trim();
+    if (data.budget !== undefined && data.budget !== '') data.budget = Number(data.budget);
     if (req.file) {
       data.bannerImage = req.file.dataUrl || `/uploads/${req.file.filename}`;
     }

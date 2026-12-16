@@ -274,6 +274,12 @@ export default function Members() {
   const handlePhotoFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (!file.type.startsWith('image/')) {
+        return toast.error('Please select a valid image file.');
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return toast.error('Profile photo size must be under 5 MB.');
+      }
       setPhotoFile(file);
       setPhotoPreview(URL.createObjectURL(file));
     }
@@ -290,8 +296,20 @@ export default function Members() {
     if (formData.baptismName && formData.baptismName.trim().length > 50) {
       return toast.error('Baptism Name cannot exceed 50 characters.');
     }
+    if (!formData.dob || isNaN(new Date(formData.dob).getTime())) {
+      return toast.error('Please select a valid Date of Birth.');
+    }
+    if (new Date(formData.dob) > new Date()) {
+      return toast.error('Date of Birth cannot be in the future.');
+    }
     if (!formData.mobileNumber || !/^\d{10}$/.test(formData.mobileNumber.trim())) {
       return toast.error('Mobile Number is mandatory and must be exactly 10 numeric digits.');
+    }
+    if (formData.whatsappNumber && formData.whatsappNumber.trim() !== '' && !/^\d{10}$/.test(formData.whatsappNumber.trim())) {
+      return toast.error('WhatsApp Number must be 10 numeric digits.');
+    }
+    if (formData.email && formData.email.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      return toast.error('Please enter a valid Email Address.');
     }
     if (formData.address && formData.address.trim().length > 150) {
       return toast.error('Address cannot exceed 150 characters.');
@@ -832,7 +850,7 @@ export default function Members() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Date of Birth *</label>
-                  <input type="date" required value={formData.dob} onChange={(e) => setFormData({ ...formData, dob: e.target.value })} className="white-input" />
+                  <input type="date" required max={new Date().toISOString().split('T')[0]} value={formData.dob} onChange={(e) => setFormData({ ...formData, dob: e.target.value })} className="white-input" />
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Mobile Number (10 Digits) *</label>

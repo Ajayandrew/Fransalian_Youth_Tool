@@ -314,6 +314,19 @@ const updateProfile = async (req, res) => {
     if (!email && !newPassword && !fullName && !bloodGroup) {
       return res.status(400).json({ success: false, message: 'Nothing to update.' });
     }
+    if (email !== undefined) {
+      if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+      }
+    }
+    if (newPassword !== undefined && newPassword !== '') {
+      if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 100) {
+        return res.status(400).json({ success: false, message: 'Password must be between 6 and 100 characters.' });
+      }
+    }
+    if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 60)) {
+      return res.status(400).json({ success: false, message: 'Full Name must be between 1 and 60 characters.' });
+    }
 
     const updates = {};
     if (email) updates.email = email.trim().toLowerCase();
@@ -417,8 +430,8 @@ const changePassword = async (req, res) => {
     }
 
     const { newPassword } = req.body;
-    if (!newPassword) {
-      return res.status(400).json({ success: false, message: 'New Password is required.' });
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 100) {
+      return res.status(400).json({ success: false, message: 'New Password must be between 6 and 100 characters.' });
     }
 
     const userId = req.user?.id;

@@ -23,8 +23,17 @@ const recordAttendance = async (req, res) => {
     const { meetingName, date, meetingDate, records, notes } = req.body;
     const targetDate = date || meetingDate || new Date().toISOString().split('T')[0];
 
-    if (!meetingName || !records || !Array.isArray(records)) {
-      return res.status(400).json({ success: false, message: 'Meeting Name and Attendance Records are required.' });
+    if (!meetingName || typeof meetingName !== 'string' || !meetingName.trim() || !records || !Array.isArray(records) || records.length === 0) {
+      return res.status(400).json({ success: false, message: 'Meeting Name and at least one Attendance Record are required.' });
+    }
+    if (meetingName.trim().length > 80) {
+      return res.status(400).json({ success: false, message: 'Meeting Name cannot exceed 80 characters.' });
+    }
+    if (isNaN(new Date(targetDate).getTime())) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid Meeting Date.' });
+    }
+    if (notes && typeof notes === 'string' && notes.trim().length > 200) {
+      return res.status(400).json({ success: false, message: 'Meeting Notes cannot exceed 200 characters.' });
     }
 
     const newAttendance = {
@@ -34,10 +43,10 @@ const recordAttendance = async (req, res) => {
       records: records.map(r => ({
         memberId: r.memberId || r._id,
         memberName: r.memberName || r.fullName || 'Member',
-        status: r.status || 'Present',
-        remarks: r.remarks || ''
+        status: r.status === 'Absent' ? 'Absent' : 'Present',
+        remarks: (r.remarks || '').toString().slice(0, 150)
       })),
-      notes: (notes || '').trim()
+      notes: (typeof notes === 'string' ? notes.trim() : '')
     };
 
     if (getIsInMemory()) {

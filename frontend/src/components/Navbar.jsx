@@ -59,12 +59,19 @@ export default function Navbar({ onToggleMobileSidebar }) {
     if (isYouthMember) {
       return toast.error('Youth members are not allowed to change credentials.');
     }
+    const cleanEmail = (accountEmail || '').trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return toast.error('Please enter a valid Email Address.');
+    }
+    if (accountPassword && (accountPassword.length < 6 || accountPassword.length > 100)) {
+      return toast.error('New password must be between 6 and 100 characters.');
+    }
     if (accountPassword && accountPassword !== accountConfirmPassword) {
       return toast.error('Passwords do not match.');
     }
     setUpdating(true);
     try {
-      const res = await updateUserProfile(accountEmail, accountPassword || undefined, accountBloodGroup);
+      const res = await updateUserProfile(cleanEmail, accountPassword || undefined, accountBloodGroup);
       if (res?.success) {
         setShowAccountModal(false);
       }
@@ -248,9 +255,11 @@ export default function Navbar({ onToggleMobileSidebar }) {
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="password"
+                    minLength={6}
+                    maxLength={100}
                     value={accountPassword}
                     onChange={(e) => setAccountPassword(e.target.value)}
-                    placeholder="Enter new password"
+                    placeholder="Enter new password (min 6 chars)"
                     className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-indigo-600"
                   />
                 </div>

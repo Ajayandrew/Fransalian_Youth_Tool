@@ -138,6 +138,12 @@ export default function Gallery() {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (!file.type.startsWith('image/')) {
+        return toast.error('Please select a valid image file.');
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return toast.error('Photo file size must be under 5 MB.');
+      }
       setPhotoFile(file);
       setPhotoPreview(URL.createObjectURL(file));
     }
@@ -145,11 +151,20 @@ export default function Gallery() {
 
   const handleUpload = async (e) => {
     e.preventDefault();
-    if (!formData.albumTitle) {
+    if (!formData.albumTitle || !formData.albumTitle.trim()) {
       return toast.error('Album title is required.');
     }
-    if (!photoFile && !formData.photoUrl) {
+    if (formData.albumTitle.trim().length > 80) {
+      return toast.error('Album title cannot exceed 80 characters.');
+    }
+    if (formData.caption && formData.caption.trim().length > 200) {
+      return toast.error('Caption cannot exceed 200 characters.');
+    }
+    if (!photoFile && (!formData.photoUrl || !formData.photoUrl.trim())) {
       return toast.error('Please upload a photo file or provide an Image URL.');
+    }
+    if (!photoFile && formData.photoUrl && !/^https?:\/\/.+/i.test(formData.photoUrl.trim())) {
+      return toast.error('Please enter a valid http/https Image URL.');
     }
 
     if (uploading) return;
@@ -352,10 +367,11 @@ export default function Gallery() {
 
             <form onSubmit={handleUpload} className="space-y-4 text-xs font-semibold">
               <div>
-                <label className="block text-slate-600 mb-1">Album Title</label>
+                <label className="block text-slate-600 mb-1">Album Title *</label>
                 <input
                   type="text"
                   required
+                  maxLength={80}
                   value={formData.albumTitle}
                   onChange={(e) => setFormData({ ...formData, albumTitle: e.target.value })}
                   placeholder="e.g., Youth Feast 2026"
@@ -427,6 +443,7 @@ export default function Gallery() {
                 <label className="block text-slate-600 mb-1">Caption / Description</label>
                 <input
                   type="text"
+                  maxLength={200}
                   value={formData.caption}
                   onChange={(e) => setFormData({ ...formData, caption: e.target.value })}
                   placeholder="e.g., Youth gathering dance group"
