@@ -281,8 +281,8 @@ export default function Reports() {
       const totalExp = (filteredExpense || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
       const netBal = totalInc - totalExp;
 
-      // Prepare chunks for sections to ensure tables never get split across page edges
-      const blocks = [];
+      // Prepare sections for dynamic page-aware PDF layout (prevents same-page "Continued" splits)
+      const sections = [];
 
       // Section 1: Executive Summary & Financial Overview
       const isPeriodFiltered = filterMode !== 'all';
@@ -319,63 +319,44 @@ export default function Reports() {
           </table>
         </div>
       `;
-      blocks.push({ id: 'summary', html: summaryBlockHtml });
+      sections.push({ type: 'block', id: 'summary', html: summaryBlockHtml });
 
-      // Helper to generate section table chunks (max 14 rows per chunk)
-      const chunkTable = ({ sectionTitle, sectionNumber, headerColor, columns, data, renderRow, emptyMessage }) => {
+      const buildSectionHtml = ({ sectionNumber, headerColor, columns, titleText, rowsHtml }) => `
+        <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;">
+          <h2 style="font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 0 8px 0; border-left: 3px solid ${headerColor}; padding-left: 8px;">
+            ${titleText}
+          </h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 9.5px;">
+            <thead>
+              <tr style="background-color: ${headerColor}; color: #ffffff;">
+                ${columns.map(col => `<th style="padding: 5px 6px; text-align: ${col.align || 'left'}; width: ${col.width || 'auto'};">${col.label}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      // Helper to register table sections for dynamic page-break splitting
+      const chunkTable = (sectionConfig) => {
+        const { sectionTitle, sectionNumber, headerColor, columns, data, emptyMessage } = sectionConfig;
         if (!data || data.length === 0) {
-          blocks.push({
+          sections.push({
+            type: 'block',
             id: `${sectionNumber}_empty`,
-            html: `
-              <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;">
-                <h2 style="font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 0 8px 0; border-left: 3px solid ${headerColor}; padding-left: 8px;">
-                  ${sectionNumber}. ${sectionTitle} (${getFilterLabel()})
-                </h2>
-                <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
-                  <thead>
-                    <tr style="background-color: ${headerColor}; color: #ffffff;">
-                      ${columns.map(col => `<th style="padding: 5px 6px; text-align: ${col.align || 'left'}; width: ${col.width || 'auto'};">${col.label}</th>`).join('')}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td colspan="${columns.length}" style="padding: 10px; text-align: center; color: #94a3b8; font-style: italic;">${emptyMessage}</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            `
+            html: buildSectionHtml({
+              sectionNumber,
+              headerColor,
+              columns,
+              titleText: `${sectionNumber}. ${sectionTitle} (${getFilterLabel()})`,
+              rowsHtml: `<tr><td colspan="${columns.length}" style="padding: 10px; text-align: center; color: #94a3b8; font-style: italic;">${emptyMessage}</td></tr>`
+            })
           });
           return;
         }
-
-        const CHUNK_SIZE = 14;
-        const totalChunks = Math.ceil(data.length / CHUNK_SIZE);
-
-        for (let c = 0; c < totalChunks; c++) {
-          const slice = data.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE);
-          const isContinuation = c > 0;
-          const titleText = isContinuation
-            ? `${sectionNumber}. ${sectionTitle} (Continued - Part ${c + 1}/${totalChunks})`
-            : `${sectionNumber}. ${sectionTitle} (${getFilterLabel()} - ${data.length} records)`;
-
-          const blockHtml = `
-            <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;">
-              <h2 style="font-size: 13px; font-weight: 800; color: #1e293b; margin: 0 0 8px 0; border-left: 3px solid ${headerColor}; padding-left: 8px;">
-                ${titleText}
-              </h2>
-              <table style="width: 100%; border-collapse: collapse; font-size: 9.5px;">
-                <thead>
-                  <tr style="background-color: ${headerColor}; color: #ffffff;">
-                    ${columns.map(col => `<th style="padding: 5px 6px; text-align: ${col.align || 'left'}; width: ${col.width || 'auto'};">${col.label}</th>`).join('')}
-                  </tr>
-                </thead>
-                <tbody>
-                  ${slice.map((row, idx) => renderRow(row, c * CHUNK_SIZE + idx)).join('')}
-                </tbody>
-              </table>
-            </div>
-          `;
-          blocks.push({ id: `${sectionNumber}_part_${c}`, html: blockHtml });
-        }
+        sections.push({ type: 'table', ...sectionConfig });
       };
 
       // Section 2: Subscriptions Ledger
@@ -539,7 +520,7 @@ export default function Reports() {
         `
       });
 
-      // Measure block heights in a hidden staging container (width 736px = 800px page - 64px padding)
+      // Measure block & row heights in a hidden staging container (width 736px = 800px page - 64px padding)
       const staging = document.createElement('div');
       staging.style.position = 'fixed';
       staging.style.left = '-9999px';
@@ -550,19 +531,37 @@ export default function Reports() {
       staging.style.boxSizing = 'border-box';
       document.body.appendChild(staging);
 
-      const measuredBlocks = [];
-      for (const block of blocks) {
+      const measuredSections = [];
+      for (const sec of sections) {
         const temp = document.createElement('div');
-        temp.innerHTML = block.html;
-        staging.appendChild(temp);
-        const height = temp.offsetHeight;
-        staging.removeChild(temp);
-        measuredBlocks.push({ ...block, height });
+        if (sec.type === 'block') {
+          temp.innerHTML = sec.html;
+          staging.appendChild(temp);
+          measuredSections.push({ ...sec, height: temp.offsetHeight });
+          staging.removeChild(temp);
+        } else {
+          const allRows = sec.data.map((row, idx) => sec.renderRow(row, idx));
+          temp.innerHTML = buildSectionHtml({
+            sectionNumber: sec.sectionNumber,
+            headerColor: sec.headerColor,
+            columns: sec.columns,
+            titleText: `${sec.sectionNumber}. ${sec.sectionTitle} (${getFilterLabel()} - ${sec.data.length} records)`,
+            rowsHtml: allRows.join('')
+          });
+          staging.appendChild(temp);
+          const h2El = temp.querySelector('h2');
+          const theadEl = temp.querySelector('thead');
+          const tbodyEl = temp.querySelector('tbody');
+          const headerOverhead = (h2El ? h2El.offsetHeight + 8 : 24) + (theadEl ? theadEl.offsetHeight : 26) + 2;
+          const rowHeights = Array.from(tbodyEl ? tbodyEl.children : []).map(tr => tr.offsetHeight);
+          staging.removeChild(temp);
+          measuredSections.push({ ...sec, allRows, headerOverhead, rowHeights });
+        }
       }
       document.body.removeChild(staging);
 
-      // Paginate blocks into clean A4 pages
-      // A4 at 800px width has height ~1131px. With padding (56px) and footer (30px):
+      // Paginate sections into clean A4 pages, splitting tables strictly at actual page boundaries
+      // A4 at 800px width has height ~1131px. With padding (52px) and footer (30px):
       // Page 1 header takes ~85px -> max content height ~930px
       // Continuation pages running header takes ~36px -> max content height ~980px
       const pages = [];
@@ -570,20 +569,79 @@ export default function Reports() {
       let currentHeight = 0;
       let maxLimit = 930;
 
-      for (const block of measuredBlocks) {
-        const gap = currentPage.length > 0 ? 14 : 0;
-        const needed = block.height + gap;
-
-        // If no space on current page, start this entire table/block on a brand new page!
-        if (currentPage.length > 0 && (currentHeight + needed > maxLimit)) {
+      const startNewPage = () => {
+        if (currentPage.length > 0) {
           pages.push(currentPage);
-          currentPage = [block];
-          currentHeight = block.height;
-          maxLimit = 980; // subsequent pages have more space due to compact header
-        } else {
-          currentPage.push(block);
-          currentHeight += needed;
         }
+        currentPage = [];
+        currentHeight = 0;
+        maxLimit = 980;
+      };
+
+      for (const sec of measuredSections) {
+        if (sec.type === 'block') {
+          const gap = currentPage.length > 0 ? 14 : 0;
+          if (currentPage.length > 0 && (currentHeight + gap + sec.height > maxLimit)) {
+            startNewPage();
+          }
+          currentPage.push({ id: sec.id, html: sec.html });
+          currentHeight += (currentPage.length > 1 ? 14 : 0) + sec.height;
+          continue;
+        }
+
+        // Split table rows across pages only when remaining page height is exhausted
+        const totalRows = sec.allRows.length;
+        const slices = [];
+        let rowIdx = 0;
+
+        while (rowIdx < totalRows) {
+          const gap = currentPage.length > 0 ? 14 : 0;
+          const available = maxLimit - currentHeight - gap;
+          const minRowCount = Math.min(2, totalRows - rowIdx);
+          let minNeeded = sec.headerOverhead;
+          for (let r = 0; r < minRowCount; r++) {
+            minNeeded += (sec.rowHeights[rowIdx + r] || 24);
+          }
+
+          if (currentPage.length > 0 && available < minNeeded) {
+            startNewPage();
+            continue;
+          }
+
+          let used = sec.headerOverhead;
+          const startIdx = rowIdx;
+          while (rowIdx < totalRows && (used + (sec.rowHeights[rowIdx] || 24) <= (maxLimit - currentHeight - (currentPage.length > 0 ? 14 : 0)) || rowIdx === startIdx)) {
+            used += (sec.rowHeights[rowIdx] || 24);
+            rowIdx++;
+          }
+
+          const pageTarget = pages.length;
+          slices.push({ pageIndex: pageTarget, startIdx, endIdx: rowIdx });
+          currentPage.push({ id: `${sec.sectionNumber}_part_${slices.length - 1}`, html: '' });
+          currentHeight += (currentPage.length > 1 ? 14 : 0) + used;
+
+          if (rowIdx < totalRows) {
+            startNewPage();
+          }
+        }
+
+        // Populate HTML with accurate Part X/Y labels only when the section actually spans multiple pages
+        const totalParts = slices.length;
+        slices.forEach((sl, partIdx) => {
+          const titleText = partIdx === 0
+            ? `${sec.sectionNumber}. ${sec.sectionTitle} (${getFilterLabel()} - ${totalRows} records)`
+            : `${sec.sectionNumber}. ${sec.sectionTitle} (Continued - Part ${partIdx + 1}/${totalParts})`;
+          const html = buildSectionHtml({
+            sectionNumber: sec.sectionNumber,
+            headerColor: sec.headerColor,
+            columns: sec.columns,
+            titleText,
+            rowsHtml: sec.allRows.slice(sl.startIdx, sl.endIdx).join('')
+          });
+          const targetPage = sl.pageIndex < pages.length ? pages[sl.pageIndex] : currentPage;
+          const blockSlot = targetPage.find(b => b.id === `${sec.sectionNumber}_part_${partIdx}`);
+          if (blockSlot) blockSlot.html = html;
+        });
       }
 
       if (currentPage.length > 0) {
