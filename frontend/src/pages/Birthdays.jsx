@@ -1,20 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
 import {
   Cake,
   Calendar,
   Gift,
-  Send,
-  Phone,
   MessageSquare,
   Sparkles,
-  Heart,
   PartyPopper,
   Flame,
   Search,
-  CheckCircle2,
   Crown,
-  Share2,
   RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';

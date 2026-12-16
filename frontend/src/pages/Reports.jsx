@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { BarChart3, Download, FileSpreadsheet, FileText, TrendingUp, Users, CreditCard, CalendarCheck, Sparkles, Wallet, Calendar, Filter } from 'lucide-react';
+import { BarChart3, Download, FileSpreadsheet, FileText, Users, CreditCard, CalendarCheck, Sparkles, Wallet, Calendar, Filter } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, CartesianGrid } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, CartesianGrid } from 'recharts';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -213,8 +212,6 @@ export default function Reports() {
     { id: 'zone3d_6', light: '#fb923c', base: '#f97316', dark: '#7c2d12', color: '#f97316' }, // Orange
   ];
 
-  const [activeZoneIndex, setActiveZoneIndex] = useState(null);
-
   const zoneDistribution = React.useMemo(() => {
     const counts = {};
 
@@ -245,15 +242,6 @@ export default function Reports() {
   const totalZoneMembers = React.useMemo(() => {
     return zoneDistribution.reduce((acc, curr) => acc + curr.value, 0);
   }, [zoneDistribution]);
-
-  // Helper to ensure PDF page overflow handling
-  const ensurePDFSpace = (doc, currentY, requiredHeight = 40) => {
-    if (currentY + requiredHeight > 270) {
-      doc.addPage();
-      return 20;
-    }
-    return currentY;
-  };
 
   // 1. Export Master PDF Report (with full Unicode Tamil font rendering & clean page-by-page pagination)
   const handleExportPDF = async () => {

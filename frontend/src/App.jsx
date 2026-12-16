@@ -1,8 +1,7 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
-import { useAuth } from './context/AuthContext';
 
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
@@ -28,7 +27,6 @@ function PageLoader() {
 function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const { user } = useAuth();
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">

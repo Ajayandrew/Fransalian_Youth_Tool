@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { X, Printer, ShieldCheck, Download, Sparkles, Phone, Droplet, User, MapPin, CheckCircle2 } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { X, Printer, ShieldCheck, Download, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSettings } from '../context/SettingsContext';
 import { getImageUrl } from '../utils/urlUtils';
@@ -359,7 +358,7 @@ export default function MemberIDCardModal({ member, onClose }) {
   const handleDownloadBadge = async () => {
     if (downloading) return;
     setDownloading(true);
-    const toastId = toast.loading('Generating professional 300 DPI ID badge...', { id: 'badge-dl' });
+    toast.loading('Generating professional 300 DPI ID badge...', { id: 'badge-dl' });
 
     try {
       // Generate clean high-resolution canvas badge

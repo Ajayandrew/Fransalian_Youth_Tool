@@ -10,6 +10,11 @@ let cachedDashboardResult = null;
 let cachedDashboardTime = 0;
 const DASHBOARD_CACHE_TTL_MS = 5000; // 5 seconds cache
 
+const invalidateDashboardCache = () => {
+  cachedDashboardResult = null;
+  cachedDashboardTime = 0;
+};
+
 const getDashboardStats = async (req, res) => {
   try {
     const now = Date.now();
@@ -222,4 +227,4 @@ const getDashboardStats = async (req, res) => {
   }
 };
 
-module.exports = { getDashboardStats };
+module.exports = { getDashboardStats, invalidateDashboardCache };

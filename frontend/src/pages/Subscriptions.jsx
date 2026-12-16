@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import {
   CreditCard, CheckCircle2, AlertCircle, Search, Calendar,
-  Lock, X, Check, MessageSquare, Phone, Send, Copy, Share2,
-  ChevronRight, Sparkles, AlertTriangle, Layers
+  Lock, X, Check, MessageSquare, Copy, Share2,
+  Layers
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -19,7 +19,7 @@ export default function Subscriptions() {
   const realTimeCurrentMonth = `${new Date().toLocaleString('en-US', { month: 'long' })} ${new Date().getFullYear()}`;
   
   const [selectedMonth, setSelectedMonth] = useState(realTimeCurrentMonth);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
+  const selectedYear = new Date().getFullYear().toString();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Paid' | 'Pending'
 
@@ -230,7 +230,6 @@ export default function Subscriptions() {
     } else {
       const firstUnpaid = allMonthsList.find(m => !paidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
       if (firstUnpaid) initialMonths.push(firstUnpaid);
-      else initialMonths.push(selectedMonth);
     }
 
     setSelectedMonths(initialMonths);
@@ -253,7 +252,6 @@ export default function Subscriptions() {
     } else {
       const firstUnpaid = allMonthsList.find(m => !paidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
       if (firstUnpaid) initialMonths.push(firstUnpaid);
-      else initialMonths.push(selectedMonth);
     }
 
     setSelectedMonths(initialMonths);
@@ -261,6 +259,11 @@ export default function Subscriptions() {
   };
 
   const toggleMonthSelection = (m) => {
+    const isAlreadyPaid = currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase());
+    if (isAlreadyPaid) {
+      toast.error(`${m} is already paid.`);
+      return;
+    }
     let updated = [];
     if (selectedMonths.includes(m)) {
       if (selectedMonths.length === 1) {
@@ -282,12 +285,34 @@ export default function Subscriptions() {
 
   const handleMarkPaid = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!payMemberName) return toast.error('Select a member.');
-    if (!selectedMonths.length) return toast.error('Please select at least one month.');
+    if (!payMemberName || !payMemberName.trim()) return toast.error('Select a member.');
+    if (!selectedMonths.length) return toast.error('Please select at least one unpaid month.');
 
-    const targetMemberName = payMemberName;
-    const targetAmount = Number(payAmount) || (selectedMonths.length * 50);
+    const duplicateSelected = selectedMonths.filter(m =>
+      currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase())
+    );
+    if (duplicateSelected.length > 0) {
+      return toast.error(`Already paid for: ${duplicateSelected.join(', ')}.`);
+    }
+
+    const parsedAmount = Number(payAmount);
+    if (!payAmount || !Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 100000) {
+      return toast.error('Please enter a valid positive amount (₹1 – ₹1,00,000).');
+    }
+
+    const allowedModes = ['Cash', 'UPI / GPay', 'Bank Transfer'];
+    if (!allowedModes.includes(payMode)) {
+      return toast.error('Please select a valid payment mode.');
+    }
+
+    if (payRemarks && payRemarks.trim().length > 200) {
+      return toast.error('Remarks cannot exceed 200 characters.');
+    }
+
+    const targetMemberName = payMemberName.trim();
+    const targetAmount = parsedAmount;
     const targetMode = payMode;
+    const cleanRemarks = payRemarks ? payRemarks.trim() : 'Monthly Subscription Collected';
     const memberPhone = getMemberPhone(targetMemberName);
 
     setIsSubmitting(true);
@@ -300,7 +325,7 @@ export default function Subscriptions() {
         year: selectedYear,
         amount: targetAmount,
         paymentMode: targetMode,
-        remarks: payRemarks
+        remarks: cleanRemarks
       });
 
       if (res.data && res.data.success) {
@@ -309,6 +334,7 @@ export default function Subscriptions() {
         invalidateCache('subscriptions');
         invalidateCache('dashboard');
         invalidateCache('finance');
+        invalidateCache('reports');
         fetchSubscriptions();
 
         const newReceipt = {
@@ -361,6 +387,7 @@ export default function Subscriptions() {
         invalidateCache('subscriptions');
         invalidateCache('dashboard');
         invalidateCache('finance');
+        invalidateCache('reports');
         fetchSubscriptions();
 
         // Prompt with receipt modal including SMS option
@@ -391,6 +418,7 @@ export default function Subscriptions() {
         invalidateCache('subscriptions');
         invalidateCache('dashboard');
         invalidateCache('finance');
+        invalidateCache('reports');
         fetchSubscriptions();
       }
     } catch (err) {
@@ -743,8 +771,11 @@ export default function Subscriptions() {
                       type="button"
                       onClick={() => {
                         const unpaidOnly = allMonthsList.filter(m => !currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
-                        setSelectedMonths(unpaidOnly.length ? unpaidOnly : [selectedMonth]);
-                        setPayAmount((unpaidOnly.length || 1) * 50);
+                        if (!unpaidOnly.length) {
+                          toast.success('All 12 months are already paid for this member.');
+                        }
+                        setSelectedMonths(unpaidOnly);
+                        setPayAmount(unpaidOnly.length * (subscriptionsData.defaultSubsAmount || 50));
                       }}
                       className="text-[10px] text-indigo-600 hover:underline font-bold px-1.5 py-0.5"
                     >
@@ -754,8 +785,10 @@ export default function Subscriptions() {
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedMonths([selectedMonth]);
-                        setPayAmount(50);
+                        const firstUnpaid = allMonthsList.find(m => !currentModalPaidMonths.some(pm => pm.toLowerCase() === m.toLowerCase()));
+                        const resetMonths = firstUnpaid ? [firstUnpaid] : [];
+                        setSelectedMonths(resetMonths);
+                        setPayAmount(resetMonths.length * (subscriptionsData.defaultSubsAmount || 50));
                       }}
                       className="text-[10px] text-slate-500 hover:underline font-bold px-1.5 py-0.5"
                     >
@@ -775,12 +808,13 @@ export default function Subscriptions() {
                       <button
                         key={m}
                         type="button"
+                        disabled={isAlreadyPaid}
                         onClick={() => toggleMonthSelection(m)}
                         className={`p-2 rounded-xl text-left border transition flex flex-col justify-between ${
                           isSelected
                             ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                             : isAlreadyPaid
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-300'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 opacity-75 cursor-not-allowed'
                             : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
                         }`}
                       >
@@ -804,9 +838,13 @@ export default function Subscriptions() {
               {/* Amount & Mode */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-600 mb-1">Total Amount (₹)</label>
+                  <label className="block text-slate-600 mb-1">Total Amount (₹) *</label>
                   <input
                     type="number"
+                    required
+                    min="1"
+                    max="100000"
+                    step="1"
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-black text-sm focus:outline-none focus:border-indigo-600"
@@ -832,6 +870,7 @@ export default function Subscriptions() {
                 <label className="block text-slate-600 mb-1">Remarks</label>
                 <input
                   type="text"
+                  maxLength={200}
                   value={payRemarks}
                   onChange={(e) => setPayRemarks(e.target.value)}
                   placeholder="e.g. Paid 2 months together"

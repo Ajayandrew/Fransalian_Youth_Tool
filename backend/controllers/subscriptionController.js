@@ -3,6 +3,9 @@ const memoryStore = require('../store/memoryStore');
 const { savePersistentStore } = require('../store/persistentStore');
 const Subscription = require('../models/Subscription');
 const { dispatchSubscriptionReceiptSMS } = require('../services/smsService');
+const { invalidateDashboardCache } = require('./dashboardController');
+
+const escapeRegex = (str) => str.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
 
 const getSubscriptions = async (req, res) => {
   try {
@@ -156,32 +159,82 @@ const getMemberSubscriptionHistory = async (req, res) => {
 const markSubscriptionPaid = async (req, res) => {
   try {
     const { memberName, memberId, month, months, year, amount, paymentMode, remarks } = req.body;
-    if (!memberName) {
+    if (!memberName || typeof memberName !== 'string' || !memberName.trim()) {
       return res.status(400).json({ success: false, message: 'Member Name is required.' });
     }
-
-    // Support single month or multi-month array
-    let targetMonths = [];
-    if (Array.isArray(months) && months.length > 0) {
-      targetMonths = months.map(m => m.trim());
-    } else if (month) {
-      targetMonths = [month.trim()];
-    } else {
-      targetMonths = ['August 2026'];
+    if (memberName.trim().length > 100) {
+      return res.status(400).json({ success: false, message: 'Member Name cannot exceed 100 characters.' });
     }
 
-    const targetYear = year || new Date().getFullYear().toString();
-    const totalFeeAmount = Number(amount) || (50 * targetMonths.length);
+    // Support single month or multi-month array, deduplicated case-insensitively
+    let rawMonths = [];
+    if (Array.isArray(months) && months.length > 0) {
+      rawMonths = months.filter(m => typeof m === 'string').map(m => m.trim()).filter(Boolean);
+    } else if (typeof month === 'string' && month.trim()) {
+      rawMonths = [month.trim()];
+    } else {
+      rawMonths = ['August 2026'];
+    }
+    if (rawMonths.length === 0 || rawMonths.length > 24) {
+      return res.status(400).json({ success: false, message: 'Please select between 1 and 24 valid months.' });
+    }
+    const targetMonths = Array.from(
+      new Map(rawMonths.map(m => [m.toLowerCase(), m])).values()
+    );
+
+    const targetYear = (year && String(year).trim()) || new Date().getFullYear().toString();
+    if (!/^\d{4}$/.test(targetYear)) {
+      return res.status(400).json({ success: false, message: 'Year must be a valid 4-digit year.' });
+    }
+
+    const defaultSubsAmount = (memoryStore.settings?.subscriptionAmount) || 50;
+    let totalFeeAmount = defaultSubsAmount * targetMonths.length;
+    if (amount !== undefined && amount !== null && amount !== '') {
+      const parsedAmount = Number(amount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 100000) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid positive subscription amount (₹1 – ₹1,00,000).' });
+      }
+      totalFeeAmount = parsedAmount;
+    }
+
+    const allowedModes = ['Cash', 'UPI / GPay', 'UPI / Online', 'Bank Transfer'];
+    const mode = typeof paymentMode === 'string' && paymentMode.trim() ? paymentMode.trim() : 'Cash';
+    if (!allowedModes.includes(mode)) {
+      return res.status(400).json({ success: false, message: 'Invalid payment mode selected.' });
+    }
+
+    if (remarks !== undefined && remarks !== null && typeof remarks === 'string' && remarks.trim().length > 200) {
+      return res.status(400).json({ success: false, message: 'Remarks cannot exceed 200 characters.' });
+    }
+
     const perMonthAmount = Math.round(totalFeeAmount / targetMonths.length);
     const currentDate = new Date().toISOString().split('T')[0];
     const cleanName = memberName.trim();
+    const cleanNameNorm = cleanName.toLowerCase();
     const cleanId = memberId || 'mem_' + Date.now();
-    const mode = paymentMode || 'Cash';
-    const baseRemarks = remarks || 'Monthly Subscription Collected';
+    const baseRemarks = (typeof remarks === 'string' && remarks.trim()) ? remarks.trim() : 'Monthly Subscription Collected';
 
     const createdRecords = [];
 
     if (getIsInMemory()) {
+      const existingPaidMonths = new Set(
+        (memoryStore.subscriptions || [])
+          .filter(s =>
+            (s.status || '').toLowerCase() === 'paid' &&
+            ((s.memberName && s.memberName.trim().toLowerCase() === cleanNameNorm) ||
+             (memberId && s.memberId && s.memberId.toString() === memberId.toString()))
+          )
+          .map(s => (s.month || '').trim().toLowerCase())
+      );
+
+      const alreadyPaidRequested = targetMonths.filter(m => existingPaidMonths.has(m.toLowerCase()));
+      if (alreadyPaidRequested.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `${cleanName} has already paid for: ${alreadyPaidRequested.join(', ')}.`
+        });
+      }
+
       for (const m of targetMonths) {
         const monthYear = m.includes(' ') ? m.split(' ')[1] : targetYear;
         const record = {
@@ -200,7 +253,7 @@ const markSubscriptionPaid = async (req, res) => {
         };
 
         memoryStore.subscriptions = (memoryStore.subscriptions || []).filter(s =>
-          !(s.memberName && s.memberName.trim().toLowerCase() === cleanName.toLowerCase() && s.month.trim().toLowerCase() === m.toLowerCase())
+          !(s.memberName && s.memberName.trim().toLowerCase() === cleanNameNorm && s.month.trim().toLowerCase() === m.toLowerCase())
         );
         memoryStore.subscriptions.unshift(record);
         createdRecords.push(record);
@@ -222,6 +275,25 @@ const markSubscriptionPaid = async (req, res) => {
     } else {
       const { Income } = require('../models/Finance');
 
+      const memberMatchOr = [{ memberName: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, 'i') } }];
+      if (memberId) {
+        memberMatchOr.push({ memberId: memberId.toString() });
+      }
+      const existingMemberSubs = await Subscription.find({ $or: memberMatchOr }).lean();
+      const existingPaidMonths = new Set(
+        existingMemberSubs
+          .filter(s => (s.status || '').toLowerCase() === 'paid')
+          .map(s => (s.month || '').trim().toLowerCase())
+      );
+
+      const alreadyPaidRequested = targetMonths.filter(m => existingPaidMonths.has(m.toLowerCase()));
+      if (alreadyPaidRequested.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `${cleanName} has already paid for: ${alreadyPaidRequested.join(', ')}.`
+        });
+      }
+
       for (const m of targetMonths) {
         const monthYear = m.includes(' ') ? m.split(' ')[1] : targetYear;
         const recData = {
@@ -240,8 +312,8 @@ const markSubscriptionPaid = async (req, res) => {
         };
 
         const existingSub = await Subscription.findOne({
-          memberName: { $regex: new RegExp(`^${cleanName.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}$`, 'i') },
-          month: { $regex: new RegExp(`^${m.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}$`, 'i') }
+          $or: memberMatchOr,
+          month: { $regex: new RegExp(`^${escapeRegex(m)}$`, 'i') }
         });
 
         if (existingSub) {
@@ -273,6 +345,7 @@ const markSubscriptionPaid = async (req, res) => {
     }
 
     savePersistentStore();
+    invalidateDashboardCache();
 
     const monthDisplay = targetMonths.length > 1 ? `${targetMonths.length} months (${targetMonths.join(', ')})` : targetMonths[0];
     return res.status(201).json({
@@ -291,8 +364,11 @@ const markSubscriptionPaid = async (req, res) => {
 const markSubscriptionUnpaid = async (req, res) => {
   try {
     const { memberName, memberId, month } = req.body;
-    if (!memberName) {
+    if (!memberName || typeof memberName !== 'string' || !memberName.trim()) {
       return res.status(400).json({ success: false, message: 'Member Name is required.' });
+    }
+    if (month !== undefined && (typeof month !== 'string' || !month.trim())) {
+      return res.status(400).json({ success: false, message: 'Valid month is required.' });
     }
 
     const targetMonth = month || 'August 2026';
@@ -345,12 +421,19 @@ const markSubscriptionUnpaid = async (req, res) => {
       });
 
       const { Income } = require('../models/Finance');
+      const nameRegex = new RegExp(escapeRegex(cleanName), 'i');
+      const monthRegex = new RegExp(escapeRegex(targetMonth), 'i');
       await Income.deleteMany({
         category: 'Monthly Subscription',
-        title: { $regex: new RegExp(cleanName.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i') }
+        title: { $regex: nameRegex },
+        $or: [
+          { title: { $regex: monthRegex } },
+          { notes: { $regex: monthRegex } }
+        ]
       });
     }
     savePersistentStore();
+    invalidateDashboardCache();
 
     return res.json({ success: true, message: `Subscription set to Unpaid for ${cleanName} (${targetMonth}).` });
   } catch (error) {

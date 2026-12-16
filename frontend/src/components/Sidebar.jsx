@@ -13,8 +13,7 @@ import {
   Settings as SettingsIcon,
   ChevronRight,
   ShieldCheck,
-  X,
-  Droplet
+  X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';

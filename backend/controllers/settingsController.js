@@ -1,6 +1,5 @@
 const { getIsInMemory } = require('../config/db');
 const memoryStore = require('../store/memoryStore');
-const { uploadToCloudinary } = require('../config/cloudinary');
 
 const Settings = require('../models/Settings');
 

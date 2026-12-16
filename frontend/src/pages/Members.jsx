@@ -10,7 +10,6 @@ import {
   Plus,
   Grid,
   List,
-  FileSpreadsheet,
   QrCode,
   Edit,
   Trash2,
@@ -30,7 +29,7 @@ import { useDataCache } from '../context/DataContext';
 import { useSearchParams } from 'react-router-dom';
 
 export default function Members() {
-  const { user, hasRole, updateUserRole } = useAuth();
+  const { user } = useAuth();
   const { settings } = useSettings();
   const { fetchWithCache, invalidateCache, cache } = useDataCache();
   const cachedMembers = cache['members{}'];

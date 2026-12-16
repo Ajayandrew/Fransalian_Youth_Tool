@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import { QrCode, X, CheckCircle2, AlertCircle, RefreshCw, Volume2, Camera } from 'lucide-react';
+import { X, CheckCircle2, Camera } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 // Web Audio API Beep Generator for instant physical scan feedback

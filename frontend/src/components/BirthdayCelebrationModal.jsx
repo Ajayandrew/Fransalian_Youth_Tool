@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Cake, Sparkles, X, Gift, Heart, Send, MessageSquare, PartyPopper, Check, Copy, Eye, ZoomIn, Download, Flame, Crown } from 'lucide-react';
+import { Cake, Sparkles, X, Gift, Heart, MessageSquare, PartyPopper, Check, Copy, Eye, ZoomIn, Flame, Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getImageUrl } from '../utils/urlUtils';
 import PhotoLightboxModal from './PhotoLightboxModal';

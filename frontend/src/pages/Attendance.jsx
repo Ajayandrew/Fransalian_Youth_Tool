@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { 
   CalendarCheck, Users, CheckCircle2, XCircle, QrCode, Search, Save, 
-  History, Sparkles, UserCheck, Calendar, Download, Lock, Plus, Eye, Trash2, ShieldAlert
+  History, Sparkles, UserCheck, Download, Lock, Plus, Eye, Trash2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
@@ -40,7 +40,6 @@ export default function Attendance() {
     return [];
   });
   const [showQRModal, setShowQRModal] = useState(false);
-  const [qrCodeInput, setQrCodeInput] = useState('');
 
   const canEdit = hasRole(['Admin', 'Treasurer', 'Youth Leader', 'Secretary']);
   const isLockedView = sessionMode === 'view';
@@ -207,22 +206,6 @@ export default function Attendance() {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete attendance record.');
-    }
-  };
-
-  const handleQRScan = (e) => {
-    e.preventDefault();
-    if (isLockedView) {
-      return toast.error('Saved past meeting attendance details are locked.');
-    }
-    if (!qrCodeInput) return;
-    const found = members.find(m => m.memberId === qrCodeInput || m.fullName.toLowerCase().includes(qrCodeInput.toLowerCase()));
-    if (found) {
-      setAttendanceRecords(prev => ({ ...prev, [found._id]: 'Present' }));
-      toast.success(`QR Check-in successful: ${found.fullName}`);
-      setQrCodeInput('');
-    } else {
-      toast.error('No youth member found matching QR Code.');
     }
   };
 

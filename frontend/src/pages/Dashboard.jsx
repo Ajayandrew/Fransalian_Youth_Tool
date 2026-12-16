@@ -3,28 +3,21 @@ import {
   Users,
   CreditCard,
   Wallet,
-  CalendarCheck,
   Calendar,
-  Cake,
-  ArrowUpRight,
-  ArrowDownRight,
   Sparkles,
-  CheckCircle2,
   TrendingUp,
-  Plus,
   Share2,
   Youtube,
   Facebook,
   Instagram,
   ExternalLink,
   LogOut,
-  ShieldCheck,
   Award,
   Phone,
   UserCheck,
   ZoomIn
 } from 'lucide-react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, AreaChart, Area } from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area } from 'recharts';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';

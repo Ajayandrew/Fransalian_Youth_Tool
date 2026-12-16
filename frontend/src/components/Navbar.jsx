@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, LogOut, Sun, Moon, User, KeyRound, Lock, Mail, X, Droplet, Search, Command } from 'lucide-react';
+import { Menu, LogOut, KeyRound, Lock, Mail, X, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useDataCache } from '../context/DataContext';
 import RoleLoginModal from './RoleLoginModal';
@@ -12,7 +11,6 @@ import toast from 'react-hot-toast';
 
 export default function Navbar({ onToggleMobileSidebar }) {
   const { user, logout, updateUserProfile } = useAuth();
-  const { darkMode, toggleDarkMode } = useTheme();
   const { settings: rawSettings } = useSettings();
   const { cache } = useDataCache();
   const settings = rawSettings || {};

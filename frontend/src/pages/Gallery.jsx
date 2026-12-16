@@ -154,7 +154,7 @@ export default function Gallery() {
 
     if (uploading) return;
     setUploading(true);
-    const toastId = toast.loading('Uploading photo to album...', { id: 'gallery-dl' });
+    toast.loading('Uploading photo to album...', { id: 'gallery-dl' });
 
     try {
       let res;

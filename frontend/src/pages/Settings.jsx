@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Settings as SettingsIcon, Save, Database, Shield, DollarSign, Church, KeyRound, Mail, UserCheck, Lock, Upload, Download, Share2, Youtube, Facebook, Instagram, Image as ImageIcon, Sparkles, MessageSquare } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Database, Shield, DollarSign, Church, KeyRound, Mail, UserCheck, Lock, Upload, Download, Share2, Youtube, Facebook, Instagram, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { useAuth } from '../context/AuthContext';
@@ -664,7 +664,7 @@ export default function Settings() {
                     const phoneEl = document.getElementById('testPhoneInput');
                     const phoneVal = phoneEl ? phoneEl.value.trim() : '';
                     if (!phoneVal) return toast.error('Enter a mobile number to test.');
-                    const toastId = toast.loading('Sending test SMS...', { id: 'sms-test' });
+                    toast.loading('Sending test SMS...', { id: 'sms-test' });
                     try {
                       const res = await axios.post('/api/settings/test-sms', { phone: phoneVal });
                       if (res.data && res.data.success) {

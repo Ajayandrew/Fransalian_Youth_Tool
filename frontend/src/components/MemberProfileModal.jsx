@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Phone, Mail, MapPin, Calendar, Briefcase, Heart, ShieldCheck, QrCode, Printer, CheckCircle2, User, Droplet } from 'lucide-react';
+import { X, Phone, ShieldCheck, QrCode, Printer, CheckCircle2, User, Droplet } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useSettings } from '../context/SettingsContext';
 import { getImageUrl } from '../utils/urlUtils';

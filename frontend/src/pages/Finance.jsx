@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Wallet, TrendingUp, TrendingDown, DollarSign, Plus, Search, Eye, X, Trash2, Loader2, Tag } from 'lucide-react';
+import { Wallet, TrendingUp, TrendingDown, DollarSign, Plus, Search, X, Trash2, Loader2, Tag } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useDataCache } from '../context/DataContext';
@@ -128,8 +128,21 @@ export default function Finance() {
     }
 
     const numAmount = Number(formData.amount);
-    if (!formData.amount || isNaN(numAmount) || numAmount <= 0) {
-      return toast.error('Please enter a valid positive amount.');
+    if (!formData.amount || !Number.isFinite(numAmount) || numAmount <= 0 || numAmount > 10000000) {
+      return toast.error('Please enter a valid positive amount (₹1 – ₹1,00,00,000).');
+    }
+    const cleanCat = (formData.category || '').trim();
+    if (!cleanCat) {
+      return toast.error('Please select or enter a category.');
+    }
+    if (cleanCat.length > 50) {
+      return toast.error('Category cannot exceed 50 characters.');
+    }
+    if (modalType === 'Income' && (cleanCat.toLowerCase() === 'monthly subscription' || cleanCat.toLowerCase() === 'meeting secret offering')) {
+      return toast.error('Use Subscriptions or Secret Offering for that category.');
+    }
+    if (!formData.date || isNaN(new Date(formData.date).getTime())) {
+      return toast.error('Please select a valid date.');
     }
 
     setSubmitting(true);
@@ -446,6 +459,7 @@ export default function Finance() {
                     type="number"
                     required
                     min="1"
+                    max="10000000"
                     step="any"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
@@ -470,9 +484,10 @@ export default function Finance() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-600 mb-1">Category</label>
+                  <label className="block text-slate-600 mb-1">Category *</label>
                   <input
                     type="text"
+                    required
                     list="category-suggestions"
                     maxLength={50}
                     value={formData.category}

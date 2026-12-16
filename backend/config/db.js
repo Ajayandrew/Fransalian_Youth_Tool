@@ -16,8 +16,8 @@ const connectDB = async () => {
   const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/francisalian_youth_db';
   
   const mongooseOptions = {
-    serverSelectionTimeoutMS: 1000,
-    connectTimeoutMS: 1000,
+    serverSelectionTimeoutMS: 3000,
+    connectTimeoutMS: 3000,
     maxPoolSize: 20,
     minPoolSize: 2,
     socketTimeoutMS: 15000,
@@ -29,9 +29,18 @@ const connectDB = async () => {
     isInMemoryMode = false;
     return true;
   } catch (error) {
-    console.warn(`[Database Warning] Atlas connect attempt (${error.message}). Operating with active in-memory store for instant zero-latency responses.`);
-    isInMemoryMode = true;
-    return false;
+    // Retry with public DNS when local Windows resolver refuses SRV queries
+    try {
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+      const conn = await mongoose.connect(uri, { ...mongooseOptions, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000 });
+      console.log(`[Database] MongoDB Atlas Connected Successfully: ${conn.connection.host}`);
+      isInMemoryMode = false;
+      return true;
+    } catch (retryError) {
+      console.warn(`[Database Warning] Atlas connect attempt (${retryError.message}). Operating with active in-memory store for instant zero-latency responses.`);
+      isInMemoryMode = true;
+      return false;
+    }
   }
 };
 

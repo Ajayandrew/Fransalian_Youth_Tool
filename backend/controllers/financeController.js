@@ -2,6 +2,7 @@ const { getIsInMemory } = require('../config/db');
 const memoryStore = require('../store/memoryStore');
 const { savePersistentStore } = require('../store/persistentStore');
 const { Income, Expense } = require('../models/Finance');
+const { invalidateDashboardCache } = require('./dashboardController');
 
 const getFinanceSummary = async (req, res) => {
   try {
@@ -61,24 +62,51 @@ const getFinanceSummary = async (req, res) => {
   }
 };
 
+const validateFinancePayload = (data, { requireTitle = true, isIncome = false } = {}) => {
+  if (requireTitle && (!data.title || typeof data.title !== 'string' || !data.title.trim())) {
+    return 'Title, Amount, and Date are required.';
+  }
+  if (data.title && typeof data.title === 'string' && data.title.trim().length > 100) {
+    return 'Title cannot exceed 100 characters.';
+  }
+  if (data.amount === undefined || data.amount === null || data.amount === '') {
+    return 'Amount is required.';
+  }
+  const numericAmount = Number(data.amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 10000000) {
+    return 'Please enter a valid positive amount (₹1 – ₹1,00,00,000).';
+  }
+  if (!data.date || typeof data.date !== 'string' || isNaN(new Date(data.date).getTime())) {
+    return 'Please enter a valid Date.';
+  }
+  const cleanCategory = typeof data.category === 'string' ? data.category.trim() : '';
+  if (cleanCategory.length > 60) {
+    return 'Category cannot exceed 60 characters.';
+  }
+  if (isIncome && (cleanCategory.toLowerCase() === 'monthly subscription' || cleanCategory.toLowerCase() === 'meeting secret offering')) {
+    return 'Use the Subscriptions or Secret Offering buttons for that category.';
+  }
+  const notesText = data.notes || data.remarks || '';
+  if (typeof notesText === 'string' && notesText.trim().length > 300) {
+    return 'Remarks cannot exceed 300 characters.';
+  }
+  return null;
+};
+
 const addIncome = async (req, res) => {
   try {
     const data = { ...req.body };
-    if (!data.title || !data.amount || !data.date) {
-      return res.status(400).json({ success: false, message: 'Title, Amount, and Date are required.' });
+    const errMsg = validateFinancePayload(data, { requireTitle: true, isIncome: true });
+    if (errMsg) {
+      return res.status(400).json({ success: false, message: errMsg });
     }
 
-    const numericAmount = Number(data.amount);
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid positive amount.' });
-    }
-    data.amount = numericAmount;
-
+    data.amount = Number(data.amount);
     data.title = data.title.trim();
-    data.notes = data.notes || data.remarks || '';
+    data.notes = (data.notes || data.remarks || '').trim();
     data.category = (data.category && data.category.trim()) || 'Donation';
     data.source = data.source || data.category || 'General';
-    data.paymentMode = data.paymentMode || 'Cash';
+    data.paymentMode = (data.paymentMode && String(data.paymentMode).trim()) || 'Cash';
     data.receiptNumber = data.receiptNumber || `REC-INC-${Date.now().toString().slice(-6)}`;
     if (req.file) {
       data.receiptImage = req.file.dataUrl || `/uploads/${req.file.filename}`;
@@ -100,6 +128,7 @@ const addIncome = async (req, res) => {
       memoryStore.income.unshift(plainObj);
     }
     savePersistentStore();
+    invalidateDashboardCache();
 
     return res.status(201).json({ success: true, income: newIncome, message: 'Income entry recorded successfully.' });
   } catch (error) {
@@ -111,20 +140,16 @@ const addIncome = async (req, res) => {
 const addExpense = async (req, res) => {
   try {
     const data = { ...req.body };
-    if (!data.title || !data.amount || !data.date) {
-      return res.status(400).json({ success: false, message: 'Title, Amount, and Date are required.' });
+    const errMsg = validateFinancePayload(data, { requireTitle: true, isIncome: false });
+    if (errMsg) {
+      return res.status(400).json({ success: false, message: errMsg });
     }
 
-    const numericAmount = Number(data.amount);
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid positive amount.' });
-    }
-    data.amount = numericAmount;
-
+    data.amount = Number(data.amount);
     data.title = data.title.trim();
-    data.notes = data.notes || data.remarks || '';
+    data.notes = (data.notes || data.remarks || '').trim();
     data.category = (data.category && data.category.trim()) || 'Miscellaneous';
-    data.paymentMode = data.paymentMode || 'Cash';
+    data.paymentMode = (data.paymentMode && String(data.paymentMode).trim()) || 'Cash';
     data.receiptNumber = data.receiptNumber || `EXP-${Date.now().toString().slice(-6)}`;
     if (req.file) {
       data.receiptImage = req.file.dataUrl || `/uploads/${req.file.filename}`;
@@ -146,6 +171,7 @@ const addExpense = async (req, res) => {
       memoryStore.expense.unshift(plainObj);
     }
     savePersistentStore();
+    invalidateDashboardCache();
 
     return res.status(201).json({ success: true, expense: newExpense, message: 'Expense entry recorded successfully.' });
   } catch (error) {
@@ -157,14 +183,12 @@ const addExpense = async (req, res) => {
 const addSecretOffering = async (req, res) => {
   try {
     const data = req.body;
-    if (!data.amount || !data.date) {
-      return res.status(400).json({ success: false, message: 'Amount and Date are required.' });
+    const errMsg = validateFinancePayload(data, { requireTitle: false, isIncome: false });
+    if (errMsg) {
+      return res.status(400).json({ success: false, message: errMsg });
     }
 
     const numericAmount = Number(data.amount);
-    if (isNaN(numericAmount) || numericAmount <= 0) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid positive amount.' });
-    }
 
     const entryId = 'sec_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const newSecretEntry = {
@@ -206,6 +230,7 @@ const addSecretOffering = async (req, res) => {
       memoryStore.income.unshift(incomeDoc);
     }
     savePersistentStore();
+    invalidateDashboardCache();
 
     return res.status(201).json({ success: true, secretOffering: newSecretEntry, message: 'Secret box offering recorded.' });
   } catch (error) {
@@ -224,6 +249,7 @@ const deleteIncome = async (req, res) => {
       memoryStore.income = (memoryStore.income || []).filter(i => i._id !== id);
     }
     savePersistentStore();
+    invalidateDashboardCache();
     return res.json({ success: true, message: 'Income record deleted.' });
   } catch (error) {
     console.error('[Delete Income Error]:', error);
@@ -241,6 +267,7 @@ const deleteExpense = async (req, res) => {
       memoryStore.expense = (memoryStore.expense || []).filter(e => e._id !== id);
     }
     savePersistentStore();
+    invalidateDashboardCache();
     return res.json({ success: true, message: 'Expense record deleted.' });
   } catch (error) {
     console.error('[Delete Expense Error]:', error);
@@ -256,6 +283,7 @@ const deleteSecretOffering = async (req, res) => {
       await Income.deleteMany({ $or: [{ _id: id }, { notes: { $regex: id } }] });
     }
     savePersistentStore();
+    invalidateDashboardCache();
     return res.json({ success: true, message: 'Secret offering record deleted.' });
   } catch (error) {
     console.error('[Delete Secret Offering Error]:', error);

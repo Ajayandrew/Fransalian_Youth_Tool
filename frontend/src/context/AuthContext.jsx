@@ -35,7 +35,7 @@ export function AuthProvider({ children }) {
   });
 
   const [token, setToken] = useState(() => localStorage.getItem('fy_token') || 'member_token');
-  const [loading, setLoading] = useState(false);
+  const loading = false;
 
   useEffect(() => {
     if (token) {
