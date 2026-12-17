@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import { useTheme } from '../context/ThemeContext';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, Sparkles, ArrowRight, ShieldCheck, Wallet, Crown, Heart, UserCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,7 +12,10 @@ import { getImageUrl } from '../utils/urlUtils';
 export default function Login() {
   const { login } = useAuth();
   const { settings } = useSettings();
+  const { seasonalTheme } = useTheme();
   const navigate = useNavigate();
+  const SeasonIcon = seasonalTheme.icon;
+  const SeasonAccentIcon = seasonalTheme.accentIcon;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -133,11 +137,18 @@ export default function Login() {
             {settings.churchLogo ? (
               <img src={getImageUrl(settings.churchLogo)} alt="Logo" className="w-16 h-16 rounded-full object-contain mx-auto mb-2 group-hover:scale-105 transition-transform" />
             ) : (
-              <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-indigo-600 shadow-lg shadow-indigo-600/30 text-white font-black text-2xl mb-2">
+              <div className={`inline-flex items-center justify-center w-14 h-14 rounded-full ${seasonalTheme.brandBadgeClass} shadow-lg text-white font-black text-2xl mb-2`}>
                 {(settings.youthName || 'FY').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
             )}
           </div>
+          {seasonalTheme.id !== 'default' && (
+            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-extrabold ${seasonalTheme.loginBadgeClass}`}>
+              <SeasonIcon className="w-3.5 h-3.5" />
+              <span>{seasonalTheme.greeting}</span>
+              <SeasonAccentIcon className="w-3.5 h-3.5 opacity-80" />
+            </div>
+          )}
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{settings.youthName || 'Francisalian Youth Management System'}</h1>
           <p className="text-xs sm:text-sm text-slate-600 font-semibold">{settings.churchName || 'St. Mary Cathedral'} • {settings.youthName || 'Francisalian Youth Movement'}</p>
         </div>
@@ -250,8 +261,15 @@ export default function Login() {
           </form>
         </div>
 
-        <footer className="text-center text-xs text-slate-500 font-medium pt-4">
-          Copyright © Fransalian Youth 2026
+        <footer className="text-center text-xs text-slate-500 font-medium pt-4 flex items-center justify-center gap-2">
+          <span>Copyright © Fransalian Youth 2026</span>
+          {seasonalTheme.id !== 'default' && (
+            <span className={`inline-flex items-center gap-1 font-bold ${seasonalTheme.accentTextClass}`}>
+              <span>•</span>
+              <SeasonIcon className="w-3.5 h-3.5" />
+              <span>{seasonalTheme.label}</span>
+            </span>
+          )}
         </footer>
       </div>
 

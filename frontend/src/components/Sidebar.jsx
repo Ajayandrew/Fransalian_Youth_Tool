@@ -17,14 +17,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
+import { useTheme } from '../context/ThemeContext';
 import PhotoLightboxModal from './PhotoLightboxModal';
 import { getImageUrl } from '../utils/urlUtils';
 
 export default function Sidebar({ isOpen, setIsOpen, isMobileOpen, setIsMobileOpen }) {
   const { user } = useAuth();
   const { settings: rawSettings } = useSettings();
+  const { seasonalTheme } = useTheme();
   const settings = rawSettings || {};
   const [showLogoModal, setShowLogoModal] = useState(false);
+  const SeasonIcon = seasonalTheme.icon;
+  const SeasonAccentIcon = seasonalTheme.accentIcon;
 
   const navItems = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
@@ -64,14 +68,14 @@ export default function Sidebar({ isOpen, setIsOpen, isMobileOpen, setIsMobileOp
             {settings.churchLogo ? (
               <img src={getImageUrl(settings.churchLogo)} alt="Logo" className="w-10 h-10 rounded-full object-contain flex-shrink-0 group-hover:scale-105 transition-transform" />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-indigo-600 flex-shrink-0 flex items-center justify-center font-black text-white text-lg shadow-md shadow-indigo-600/30">
+              <div className={`w-10 h-10 rounded-full ${seasonalTheme.brandBadgeClass} flex-shrink-0 flex items-center justify-center font-black text-white text-lg shadow-md`}>
                 {(settings.youthName || 'FY').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
             )}
             {(isOpen || isMobileOpen) && (
               <div className="truncate">
                 <h1 className="text-xs font-black text-slate-900 leading-tight truncate">{settings.youthName || 'Francisalian Youth'}</h1>
-                <p className="text-[10px] text-indigo-600 font-bold tracking-wide uppercase truncate">{settings.churchName || 'CHURCH MANAGEMENT'}</p>
+                <p className={`text-[10px] ${seasonalTheme.accentTextClass} font-bold tracking-wide uppercase truncate`}>{settings.churchName || 'CHURCH MANAGEMENT'}</p>
               </div>
             )}
           </div>
@@ -107,8 +111,8 @@ export default function Sidebar({ isOpen, setIsOpen, isMobileOpen, setIsMobileOp
                 className={({ isActive }) =>
                   `flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all duration-150 ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                      : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100/90'
+                      ? seasonalTheme.navActiveClass
+                      : seasonalTheme.navHoverClass
                   }`
                 }
               >
@@ -129,6 +133,22 @@ export default function Sidebar({ isOpen, setIsOpen, isMobileOpen, setIsMobileOp
             {isOpen && <span>Collapse Sidebar</span>}
           </button>
         </div>
+        {/* Seasonal Footer Chip */}
+        {seasonalTheme.id !== 'default' && (
+          <div className="px-3 pb-3 pt-1">
+            <div className={`flex items-center ${isOpen || isMobileOpen ? 'justify-between px-3 py-2' : 'justify-center p-2'} rounded-xl border text-[11px] font-bold ${seasonalTheme.navbarPillClass}`}>
+              <div className="flex items-center gap-2 min-w-0">
+                <SeasonIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                {(isOpen || isMobileOpen) && (
+                  <span className="truncate">{seasonalTheme.label}</span>
+                )}
+              </div>
+              {(isOpen || isMobileOpen) && (
+                <SeasonAccentIcon className="w-3.5 h-3.5 flex-shrink-0 opacity-75" />
+              )}
+            </div>
+          </div>
+        )}
       </aside>
 
       {/* Logo Lightbox Modal */}

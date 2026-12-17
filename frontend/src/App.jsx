@@ -2,6 +2,8 @@ import React, { useState, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
+import SeasonalOverlay from './components/SeasonalOverlay';
+import { useTheme } from './context/ThemeContext';
 
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
@@ -27,9 +29,12 @@ function PageLoader() {
 function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const { seasonalTheme } = useTheme();
+  const SeasonIcon = seasonalTheme.icon;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      <SeasonalOverlay />
       <Sidebar
         isOpen={isSidebarOpen}
         setIsOpen={setIsSidebarOpen}
@@ -61,8 +66,15 @@ function AppLayout() {
           </Suspense>
         </main>
 
-        <footer className="py-4 px-6 text-center text-xs text-slate-500 font-medium border-t border-slate-200/80 bg-white/50">
-          Copyright © Fransalian Youth 2026
+        <footer className="py-4 px-6 text-center text-xs text-slate-500 font-medium border-t border-slate-200/80 bg-white/50 flex items-center justify-center gap-2">
+          <span>Copyright © Fransalian Youth 2026</span>
+          {seasonalTheme.id !== 'default' && (
+            <span className={`inline-flex items-center gap-1 font-bold ${seasonalTheme.accentTextClass}`}>
+              <span>•</span>
+              <SeasonIcon className="w-3.5 h-3.5" />
+              <span>{seasonalTheme.label}</span>
+            </span>
+          )}
         </footer>
       </div>
     </div>

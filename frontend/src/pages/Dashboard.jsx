@@ -22,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useDataCache } from '../context/DataContext';
+import { useTheme } from '../context/ThemeContext';
 import { getImageUrl } from '../utils/urlUtils';
 import PhotoLightboxModal from '../components/PhotoLightboxModal';
 import DashboardSkeleton from '../components/DashboardSkeleton';
@@ -30,7 +31,10 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   const { settings } = useSettings();
   const { fetchWithCache, cache } = useDataCache();
+  const { seasonalTheme } = useTheme();
   const cachedDashboard = cache['dashboard{}'];
+  const SeasonIcon = seasonalTheme.icon;
+  const SeasonDecorIcons = seasonalTheme.decorIcons || [Sparkles];
 
   const isYouthMember = !user?.role || user?.role === 'Youth Member';
   const [stats, setStats] = useState(() => cachedDashboard?.stats || {
@@ -149,17 +153,32 @@ export default function Dashboard() {
   return (
     <div className="space-y-6 pb-12">
       {/* Welcome Banner */}
-      <div className="p-6 rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-amber-300 text-xs font-bold mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{settings.youthName || 'Youth Movement'}</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white">Welcome, {getWelcomeName()}!</h1>
-          <p className="text-xs text-indigo-200 mt-1 font-medium">{settings.churchName || 'Cathedral Parish'} • Dues, Accounts, Attendance & Events</p>
+      <div className={`relative overflow-hidden p-6 rounded-3xl bg-gradient-to-r ${seasonalTheme.bannerGradient} text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+        {/* Subtle Seasonal Decorative Icons */}
+        <div aria-hidden="true" className="pointer-events-none absolute right-6 top-2 flex items-center gap-3 opacity-15">
+          {SeasonDecorIcons.map((DecorIcon, idx) => (
+            <DecorIcon key={idx} className={idx % 2 === 0 ? 'w-10 h-10' : 'w-7 h-7'} />
+          ))}
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <div className={`inline-flex items-center space-x-1.5 px-3 py-1 rounded-full border text-xs font-bold ${seasonalTheme.bannerPillClass}`}>
+              <SeasonIcon className="w-3.5 h-3.5" />
+              <span>
+                {seasonalTheme.id === 'default'
+                  ? (settings.youthName || 'Youth Movement')
+                  : `${settings.youthName || 'Youth Movement'} • ${seasonalTheme.badgeText}`}
+              </span>
+            </div>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-white">Welcome, {getWelcomeName()}!</h1>
+          <p className={`text-xs ${seasonalTheme.bannerSubtitleClass} mt-1 font-medium`}>
+            {settings.churchName || 'Cathedral Parish'} • {seasonalTheme.greeting}
+          </p>
+        </div>
+
+        <div className="relative z-10 flex items-center space-x-2">
           <span className="px-3.5 py-1.5 rounded-xl bg-amber-400 text-indigo-950 font-black text-xs uppercase tracking-wider shadow-md">
             Role: {user?.role || 'Youth Member'}
           </span>
