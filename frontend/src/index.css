@@ -58,7 +58,156 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .seasonal-snowflake {
+  .seasonal-snowflake,
+  .fest-particle,
+  .fest-shimmer,
+  .fest-ring-spin,
+  .fest-icon-float,
+  .fest-glow-pulse {
+    animation: none !important;
+  }
+  .fest-particle {
     display: none !important;
   }
+}
+
+/* Festival Wish Banner Animations */
+@keyframes fest-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fest-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(18px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes fest-float-down {
+  0% {
+    transform: translateY(-16px) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  12% { opacity: 0.9; }
+  50% {
+    transform: translateY(160px) translateX(14px) rotate(180deg);
+    opacity: 0.85;
+  }
+  88% { opacity: 0.7; }
+  100% {
+    transform: translateY(360px) translateX(-12px) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fest-float-up {
+  0% {
+    transform: translateY(20px) translateX(0) scale(0.7);
+    opacity: 0;
+  }
+  18% { opacity: 0.95; }
+  55% {
+    transform: translateY(-150px) translateX(-10px) scale(1.1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-320px) translateX(12px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes fest-twinkle {
+  0%, 100% {
+    transform: scale(0.65) rotate(0deg);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.25) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@keyframes fest-shimmer {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes fest-icon-float {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.06);
+  }
+}
+
+@keyframes fest-glow-pulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.85;
+  }
+}
+
+@keyframes fest-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.fest-backdrop-in {
+  animation: fest-backdrop-in 0.28s ease-out both;
+}
+
+.fest-pop-in {
+  animation: fest-pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fest-particle-down {
+  animation-name: fest-float-down;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.fest-particle-up {
+  animation-name: fest-float-up;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.fest-particle-twinkle {
+  animation-name: fest-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.fest-shimmer {
+  animation: fest-shimmer 3.8s ease-in-out infinite;
+}
+
+.fest-icon-float {
+  animation: fest-icon-float 3.2s ease-in-out infinite;
+}
+
+.fest-glow-pulse {
+  animation: fest-glow-pulse 2.8s ease-in-out infinite;
+}
+
+.fest-ring-spin {
+  animation: fest-spin-slow 12s linear infinite;
 }

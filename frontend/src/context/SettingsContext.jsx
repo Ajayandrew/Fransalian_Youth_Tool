@@ -41,11 +41,21 @@ export const SettingsProvider = ({ children }) => {
     try {
       const res = await axios.get('/api/settings');
       if (res.data && res.data.settings) {
-        const merged = { ...defaultSettings, ...res.data.settings };
-        setSettings(merged);
-        try {
-          localStorage.setItem('fy_settings_v1', JSON.stringify(merged));
-        } catch (e) {}
+        setSettings(prev => {
+          const merged = {
+            ...defaultSettings,
+            ...prev,
+            ...res.data.settings,
+            festivalBanner:
+              res.data.settings.festivalBanner !== undefined
+                ? res.data.settings.festivalBanner
+                : (prev?.festivalBanner || defaultSettings.festivalBanner)
+          };
+          try {
+            localStorage.setItem('fy_settings_v1', JSON.stringify(merged));
+          } catch (e) {}
+          return merged;
+        });
       }
     } catch (err) {
       console.warn('Using cached or default settings');
