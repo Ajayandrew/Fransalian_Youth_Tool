@@ -23,7 +23,9 @@ const defaultSettings = {
     preset: 'christmas',
     title: '',
     message: '',
-    theme: 'christmas'
+    theme: 'christmas',
+    imageUrl: '',
+    imageOnly: false
   }
 };
 

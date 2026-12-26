@@ -28,7 +28,9 @@ const defaultSettings = {
     preset: 'christmas',
     title: '',
     message: '',
-    theme: 'christmas'
+    theme: 'christmas',
+    imageUrl: '',
+    imageOnly: false
   },
   youtubeUrl: '',
   facebookUrl: '',
@@ -111,7 +113,9 @@ const updateSettings = async (req, res) => {
         preset: String(fb.preset || 'christmas').trim().slice(0, 40),
         title: String(fb.title || '').trim().slice(0, 120),
         message: String(fb.message || '').trim().slice(0, 280),
-        theme: String(fb.theme || fb.preset || 'christmas').trim().slice(0, 40)
+        theme: String(fb.theme || fb.preset || 'christmas').trim().slice(0, 40),
+        imageUrl: typeof fb.imageUrl === 'string' ? fb.imageUrl.trim() : '',
+        imageOnly: Boolean(fb.imageOnly)
       };
     }
 
@@ -122,6 +126,16 @@ const updateSettings = async (req, res) => {
         data.parishPriestPhoto = photoUrl;
       } else if (name.includes('logo')) {
         data.churchLogo = photoUrl;
+      } else if (name.includes('festival') || name.includes('banner')) {
+        const existingFb =
+          data.festivalBanner ||
+          (memoryStore.settings && memoryStore.settings.festivalBanner) ||
+          defaultSettings.festivalBanner;
+        data.festivalBanner = {
+          ...defaultSettings.festivalBanner,
+          ...existingFb,
+          imageUrl: photoUrl
+        };
       } else if (name.includes('patron') || name.includes('mary')) {
         data.patronPhoto = photoUrl;
       } else if (f.fieldname === 'parishPriestPhoto') {

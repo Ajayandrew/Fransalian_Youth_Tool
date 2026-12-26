@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, Settings2, X } from 'lucide-react';
 import { getFestivalPreset } from '../utils/festivalPresets';
+import { getImageUrl } from '../utils/urlUtils';
 
 const DISMISS_KEY_PREFIX = 'fy_festival_banner_dismissed_';
 
 const getDismissKey = (banner) =>
   banner
-    ? `${DISMISS_KEY_PREFIX}${banner.preset || ''}_${banner.title || ''}_${banner.message || ''}`
+    ? `${DISMISS_KEY_PREFIX}${banner.preset || ''}_${banner.title || ''}_${banner.message || ''}_${banner.imageUrl || ''}_${banner.imageOnly ? '1' : '0'}`
     : '';
 
 const isBannerDismissed = (key) => {
@@ -105,13 +106,88 @@ export default function FestivalWishBanner({ banner, isAdmin = false, preview = 
   const displayMessage = (banner.message || '').trim() || preset.message;
   const glowColor = preset.effect?.glow || 'rgba(255,255,255,0.4)';
   const ringBorder = preset.effect?.ringBorder || 'border-white/40';
+  const bannerImage = banner.imageUrl ? getImageUrl(banner.imageUrl) : '';
+  const showImageOnly = Boolean(bannerImage && banner.imageOnly);
 
-  const cardContent = (
+  const cardContent = showImageOnly ? (
+    <div
+      className={`relative overflow-hidden rounded-3xl bg-slate-900 shadow-2xl border border-white/25 ${
+        preview ? 'w-full' : 'w-full max-w-xl fest-pop-in'
+      }`}
+    >
+      <img
+        src={bannerImage}
+        alt={displayTitle}
+        className={`w-full block ${preview ? 'max-h-72 object-cover' : 'max-h-[75vh] object-contain bg-slate-950'}`}
+      />
+
+      {/* Diagonal light sweep shimmer */}
+      <div
+        aria-hidden="true"
+        className="fest-shimmer pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent"
+      />
+
+      {/* Festival-specific animated particle layer */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        {particles.map((p) => (
+          <span
+            key={p.id}
+            className={`fest-particle absolute select-none leading-none font-bold ${
+              p.mode === 'down'
+                ? 'fest-particle-down'
+                : p.mode === 'up'
+                ? 'fest-particle-up'
+                : 'fest-particle-twinkle'
+            }`}
+            style={{
+              left: p.left,
+              top: p.top,
+              fontSize: p.size,
+              color: p.color,
+              animationDuration: p.duration,
+              animationDelay: p.delay,
+              textShadow: `0 0 8px ${p.color}`
+            }}
+          >
+            {p.symbol}
+          </span>
+        ))}
+      </div>
+
+      {!preview && (
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Close wish banner"
+          title="Close"
+          className="absolute right-3 top-3 z-20 p-2 rounded-full bg-slate-950/60 hover:bg-slate-950/85 hover:rotate-90 text-white border border-white/30 backdrop-blur-xs transition-all duration-200 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  ) : (
     <div
       className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${preset.gradient} text-white shadow-2xl border border-white/25 ${
         preview ? 'p-6 sm:p-7' : 'p-7 sm:p-10 w-full max-w-lg text-center fest-pop-in'
       }`}
     >
+      {/* Optional uploaded background image */}
+      {bannerImage && (
+        <>
+          <img
+            src={bannerImage}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/50 to-slate-950/75"
+          />
+        </>
+      )}
+
       {/* Diagonal light sweep shimmer */}
       <div
         aria-hidden="true"

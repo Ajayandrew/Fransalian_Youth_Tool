@@ -78,7 +78,15 @@ export default function Settings() {
       Object.keys(settings).forEach(key => {
         if (key === '_id' || key === 'createdAt' || key === 'updatedAt' || key === '__v') return;
         if (key === 'churchLogo' || key === 'parishPriestPhoto') return;
-        payload.append(key, settings[key]);
+        if (settings[key] === null || settings[key] === undefined) return;
+        payload.append(
+          key,
+          Array.isArray(settings[key])
+            ? settings[key].join(',')
+            : typeof settings[key] === 'object'
+            ? JSON.stringify(settings[key])
+            : settings[key]
+        );
       });
       payload.append('churchLogo', file);
       const res = await updateGlobalSettings(payload);
@@ -107,7 +115,15 @@ export default function Settings() {
       Object.keys(settings).forEach(key => {
         if (key === '_id' || key === 'createdAt' || key === 'updatedAt' || key === '__v') return;
         if (key === 'churchLogo' || key === 'parishPriestPhoto') return;
-        payload.append(key, settings[key]);
+        if (settings[key] === null || settings[key] === undefined) return;
+        payload.append(
+          key,
+          Array.isArray(settings[key])
+            ? settings[key].join(',')
+            : typeof settings[key] === 'object'
+            ? JSON.stringify(settings[key])
+            : settings[key]
+        );
       });
       payload.append('parishPriestPhoto', file);
       const res = await updateGlobalSettings(payload);
@@ -720,10 +736,34 @@ export default function Settings() {
             preset: 'christmas',
             title: '',
             message: '',
-            theme: 'christmas'
+            theme: 'christmas',
+            imageUrl: '',
+            imageOnly: false
           };
           const updateFb = (patch) =>
             setSettings({ ...settings, festivalBanner: { ...fb, ...patch } });
+
+          const handleBannerImageUpload = async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (!canEdit) return toast.error('Only Admin can upload a festival banner image.');
+
+            const loadingToast = toast.loading('Uploading festival banner image...');
+            try {
+              const payload = new FormData();
+              payload.append('festivalBanner', JSON.stringify(fb));
+              payload.append('festivalBannerImage', file);
+              const res = await updateGlobalSettings(payload);
+              toast.dismiss(loadingToast);
+              if (res?.settings?.festivalBanner) {
+                setSettings((prev) => ({ ...prev, festivalBanner: res.settings.festivalBanner }));
+              }
+              toast.success('Festival banner image uploaded!');
+            } catch (err) {
+              toast.dismiss(loadingToast);
+              toast.error('Failed to upload banner image.');
+            }
+          };
 
           return (
             <div className="bg-white rounded-3xl border border-indigo-200/80 p-6 shadow-xs space-y-5">
@@ -810,6 +850,47 @@ export default function Settings() {
                     placeholder="Short festive wish shown on the home dashboard"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                   />
+                </div>
+              </div>
+
+              {/* Custom Banner Image Upload */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h4 className="text-xs font-black text-slate-900">Custom Banner Image (Optional)</h4>
+                  <label className="inline-flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit || !fb.imageUrl}
+                      checked={Boolean(fb.imageOnly)}
+                      onChange={(e) => updateFb({ imageOnly: e.target.checked })}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Show image only (hide text overlay)</span>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <label className="py-2 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-sm transition">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{fb.imageUrl ? 'Change Image' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={!canEdit}
+                      onChange={handleBannerImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  {fb.imageUrl && (
+                    <button
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => updateFb({ imageUrl: '', imageOnly: false })}
+                      className="py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               </div>
 

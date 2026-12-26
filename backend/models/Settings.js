@@ -20,7 +20,9 @@ const settingsSchema = new mongoose.Schema({
     preset: { type: String, default: 'christmas' },
     title: { type: String, default: '' },
     message: { type: String, default: '' },
-    theme: { type: String, default: 'christmas' }
+    theme: { type: String, default: 'christmas' },
+    imageUrl: { type: String, default: '' },
+    imageOnly: { type: Boolean, default: false }
   },
   youtubeUrl: { type: String, default: '' },
   facebookUrl: { type: String, default: '' },
