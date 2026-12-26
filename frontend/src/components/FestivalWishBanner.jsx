@@ -299,25 +299,16 @@ export default function FestivalWishBanner({ banner, isAdmin = false, preview = 
           {displayMessage}
         </p>
 
-        {!preview && (
-          <div className="pt-2 flex items-center justify-center gap-3 flex-wrap">
-            <button
-              type="button"
+        {!preview && isAdmin && (
+          <div className="pt-2 flex items-center justify-center">
+            <Link
+              to="/settings"
               onClick={handleClose}
-              className="px-7 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-amber-50 hover:scale-105 active:scale-95 font-black text-xs uppercase tracking-wider shadow-lg transition-all duration-150 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs font-bold text-white transition"
             >
-              Close
-            </button>
-            {isAdmin && (
-              <Link
-                to="/settings"
-                onClick={handleClose}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs font-bold text-white transition"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                <span>Manage</span>
-              </Link>
-            )}
+              <Settings2 className="w-3.5 h-3.5" />
+              <span>Manage</span>
+            </Link>
           </div>
         )}
       </div>

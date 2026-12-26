@@ -8,7 +8,7 @@ router.get('/', authMiddleware, getSettings);
 router.post('/', authMiddleware, checkRole(['Admin']), upload.any(), updateSettings);
 router.post('/anbiyams', authMiddleware, checkRole(['Admin', 'Youth Leader', 'Secretary', 'Treasurer']), addAnbiyam);
 router.post('/test-sms', authMiddleware, checkRole(['Admin', 'Treasurer']), testSMS);
-router.post('/reset-data', authMiddleware, checkRole(['Admin', 'Treasurer', 'Secretary', 'Youth Leader']), resetData);
+router.post('/reset-data', authMiddleware, checkRole(['Admin']), resetData);
 
 module.exports = router;
 

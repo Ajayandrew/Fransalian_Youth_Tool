@@ -50,7 +50,20 @@ const getSettings = async (req, res) => {
       }
       memoryStore.settings = settings.toObject();
     }
-    return res.json({ success: true, settings });
+
+    const plainSettings = settings && typeof settings.toObject === 'function'
+      ? settings.toObject()
+      : { ...(settings || defaultSettings) };
+
+    const isAdmin = req.user && req.user.role === 'Admin';
+    if (!isAdmin) {
+      delete plainSettings.fast2smsApiKey;
+      delete plainSettings.twilioAccountSid;
+      delete plainSettings.twilioAuthToken;
+      delete plainSettings.twilioPhoneNumber;
+    }
+
+    return res.json({ success: true, settings: plainSettings });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
