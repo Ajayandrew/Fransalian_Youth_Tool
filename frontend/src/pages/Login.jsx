@@ -79,7 +79,7 @@ export default function Login() {
       memberName: 'No Member Assigned Yet',
       email: defaultEmail,
       photo: null,
-      anbiyam: 'Click to login',
+      anbiyam: '',
       icon,
       colorClass,
       isAssigned: false

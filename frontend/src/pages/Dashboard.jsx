@@ -26,6 +26,7 @@ import { useTheme } from '../context/ThemeContext';
 import { getImageUrl } from '../utils/urlUtils';
 import PhotoLightboxModal from '../components/PhotoLightboxModal';
 import DashboardSkeleton from '../components/DashboardSkeleton';
+import FestivalWishBanner from '../components/FestivalWishBanner';
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
@@ -152,6 +153,12 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 pb-12">
+      {/* Admin-Controlled Festival Wish Banner */}
+      <FestivalWishBanner
+        banner={settings.festivalBanner}
+        isAdmin={user?.role === 'Admin'}
+      />
+
       {/* Welcome Banner */}
       <div className={`relative overflow-hidden p-6 rounded-3xl bg-gradient-to-r ${seasonalTheme.bannerGradient} text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
         {/* Subtle Seasonal Decorative Icons */}

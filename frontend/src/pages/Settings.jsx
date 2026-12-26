@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Settings as SettingsIcon, Save, Database, Shield, DollarSign, Church, KeyRound, Mail, UserCheck, Lock, Upload, Download, Share2, Youtube, Facebook, Instagram, MessageSquare } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Database, Shield, DollarSign, Church, KeyRound, Mail, UserCheck, Lock, Upload, Download, Share2, Youtube, Facebook, Instagram, MessageSquare, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import PhotoLightboxModal from '../components/PhotoLightboxModal';
+import FestivalWishBanner from '../components/FestivalWishBanner';
+import { FESTIVAL_PRESETS } from '../utils/festivalPresets';
 import { getImageUrl } from '../utils/urlUtils';
 
 export default function Settings() {
@@ -154,6 +156,8 @@ export default function Settings() {
           if (settings[key] !== null && settings[key] !== undefined) {
             if (Array.isArray(settings[key])) {
               payload.append(key, settings[key].join(','));
+            } else if (typeof settings[key] === 'object') {
+              payload.append(key, JSON.stringify(settings[key]));
             } else {
               payload.append(key, settings[key]);
             }
@@ -294,7 +298,7 @@ export default function Settings() {
             </div>
 
             <div>
-              <label className="block text-slate-600 mb-1">New Password (leave blank to keep unchanged)</label>
+              <label className="block text-slate-600 mb-1">New Password</label>
               <div className="relative">
                 <input
                   type="password"
@@ -343,7 +347,6 @@ export default function Settings() {
               </div>
               <div>
                 <h4 className="font-bold text-slate-900 text-xs">Church / Association Logo</h4>
-                <p className="text-[11px] text-slate-500 font-medium">Upload custom crest image or paste direct image URL</p>
               </div>
             </div>
 
@@ -463,7 +466,6 @@ export default function Settings() {
           <h2 className="text-xs font-black uppercase tracking-wider text-amber-700 flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-amber-600" /> Parish Priest Profile & Highlight Setup
           </h2>
-          <p className="text-xs text-slate-500 font-medium">Configure the Parish Priest / Spiritual Director name, title, photo, and phone to display on the Dashboard.</p>
 
           <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center space-x-4">
@@ -585,9 +587,6 @@ export default function Settings() {
               <h2 className="text-xs font-black uppercase tracking-wider text-sky-600 flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-sky-600" /> Automated SMS Gateway Setup (Fast2SMS / Twilio)
               </h2>
-              <p className="text-xs font-medium text-slate-500 mt-0.5">
-                Automatically send instant SMS payment receipts & notifications to member mobile numbers.
-              </p>
             </div>
             <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-200">
               {settings.fast2smsApiKey ? '🟢 Gateway Active' : '⚪ Setup Required'}
@@ -713,6 +712,116 @@ export default function Settings() {
             </div>
           </div>
         </div>
+
+        {/* Festival Wish Banner (Admin Controlled) */}
+        {(() => {
+          const fb = settings.festivalBanner || {
+            enabled: false,
+            preset: 'christmas',
+            title: '',
+            message: '',
+            theme: 'christmas'
+          };
+          const updateFb = (patch) =>
+            setSettings({ ...settings, festivalBanner: { ...fb, ...patch } });
+
+          return (
+            <div className="bg-white rounded-3xl border border-indigo-200/80 p-6 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <h2 className="text-xs font-black uppercase tracking-wider text-indigo-700 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-600" /> Home Dashboard Festival Wish Banner
+                </h2>
+
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => updateFb({ enabled: !fb.enabled })}
+                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black transition cursor-pointer border ${
+                    fb.enabled
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      fb.enabled ? 'bg-emerald-500' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>{fb.enabled ? 'Banner Enabled (Visible on Home)' : 'Banner Disabled'}</span>
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  Select Festival Preset
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {FESTIVAL_PRESETS.map((preset) => {
+                    const PresetIcon = preset.icon;
+                    const isSelected = (fb.preset || 'christmas') === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={!canEdit}
+                        onClick={() =>
+                          updateFb({
+                            preset: preset.id,
+                            theme: preset.id,
+                            title: preset.id === 'custom' ? fb.title : preset.title,
+                            message: preset.id === 'custom' ? fb.message : preset.message
+                          })
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <PresetIcon className="w-3.5 h-3.5" />
+                        <span>{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-semibold">
+                <div>
+                  <label className="block text-slate-600 mb-1">Wish Title</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    disabled={!canEdit}
+                    value={fb.title || ''}
+                    onChange={(e) => updateFb({ title: e.target.value })}
+                    placeholder="e.g. Happy Pongal!"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1">Wish Message</label>
+                  <input
+                    type="text"
+                    maxLength={280}
+                    disabled={!canEdit}
+                    value={fb.message || ''}
+                    onChange={(e) => updateFb({ message: e.target.value })}
+                    placeholder="Short festive wish shown on the home dashboard"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="block text-[11px] font-black uppercase tracking-wider text-slate-400">
+                  Live Preview
+                </span>
+                <FestivalWishBanner banner={fb} preview={true} />
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Subscription & Treasury Rules Card */}
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">

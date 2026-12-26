@@ -22,6 +22,14 @@ const defaultSettings = {
   patronPhoto: '',
   subscriptionAmount: 50,
   darkMode: false,
+  seasonTheme: 'auto',
+  festivalBanner: {
+    enabled: false,
+    preset: 'christmas',
+    title: '',
+    message: '',
+    theme: 'christmas'
+  },
   youtubeUrl: '',
   facebookUrl: '',
   instagramUrl: '',
@@ -77,6 +85,34 @@ const updateSettings = async (req, res) => {
         return res.status(400).json({ success: false, message: 'Subscription amount must be between ₹1 and ₹10,000.' });
       }
       data.subscriptionAmount = parsedSubAmt;
+    }
+    if (data.seasonTheme !== undefined) {
+      const ALLOWED_SEASONS = ['auto', 'christmas', 'new_year', 'easter', 'marian', 'harvest', 'default'];
+      const normalizedSeason = String(data.seasonTheme).trim();
+      if (!ALLOWED_SEASONS.includes(normalizedSeason)) {
+        return res.status(400).json({ success: false, message: 'Invalid season theme selection.' });
+      }
+      data.seasonTheme = normalizedSeason;
+    }
+    if (data.festivalBanner !== undefined) {
+      let fb = data.festivalBanner;
+      if (typeof fb === 'string') {
+        try {
+          fb = JSON.parse(fb);
+        } catch {
+          return res.status(400).json({ success: false, message: 'Invalid festival banner data.' });
+        }
+      }
+      if (!fb || typeof fb !== 'object') {
+        return res.status(400).json({ success: false, message: 'Invalid festival banner data.' });
+      }
+      data.festivalBanner = {
+        enabled: Boolean(fb.enabled),
+        preset: String(fb.preset || 'christmas').trim().slice(0, 40),
+        title: String(fb.title || '').trim().slice(0, 120),
+        message: String(fb.message || '').trim().slice(0, 280),
+        theme: String(fb.theme || fb.preset || 'christmas').trim().slice(0, 40)
+      };
     }
 
     for (const f of fileList) {

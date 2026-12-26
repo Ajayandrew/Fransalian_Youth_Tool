@@ -793,7 +793,6 @@ export default function Members() {
                   />
                   <div>
                     <h4 className="font-bold text-slate-900">Profile Photo</h4>
-                    <p className="text-[11px] text-slate-500">Upload new image or remove photo</p>
                   </div>
                 </div>
 

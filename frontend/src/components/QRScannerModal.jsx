@@ -163,9 +163,6 @@ export default function QRScannerModal({ isOpen, onClose, members = [], attendan
           <div className="relative rounded-2xl overflow-hidden bg-slate-900 border-2 border-indigo-600/30 min-h-[260px] flex items-center justify-center">
             <div id="qr-reader" className="w-full text-white text-xs" />
           </div>
-          <p className="text-[11px] font-medium text-slate-500 text-center">
-            Point mobile camera at youth member ID card QR code. Camera automatically marks PRESENT instantly on scan.
-          </p>
         </div>
 
         {/* Last Scanned Feedback Banner */}

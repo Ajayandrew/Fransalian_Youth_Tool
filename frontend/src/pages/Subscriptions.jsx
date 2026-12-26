@@ -485,7 +485,7 @@ export default function Subscriptions() {
           <div className="flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
             <span>
-              Viewing <strong>{selectedMonth}</strong> ledger. {canEdit ? 'As Treasurer, you can record arrears payments or switch to current month.' : 'Viewing ledger history.'}
+              Viewing <strong>{selectedMonth}</strong> ledger.
             </span>
           </div>
           <button
@@ -817,7 +817,7 @@ export default function Subscriptions() {
 
                 {!payMemberName ? (
                   <div className="p-4 bg-slate-50 border border-dashed border-slate-300 rounded-2xl text-center text-[11px] text-slate-500 font-bold">
-                    Please select a member above first, then click on the month(s) to pay.
+                    No member selected.
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl max-h-48 overflow-y-auto">

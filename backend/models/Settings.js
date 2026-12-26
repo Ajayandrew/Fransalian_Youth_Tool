@@ -14,6 +14,14 @@ const settingsSchema = new mongoose.Schema({
   churchLogo: { type: String, default: '' },
   subscriptionAmount: { type: Number, default: 50 },
   darkMode: { type: Boolean, default: false },
+  seasonTheme: { type: String, default: 'auto' },
+  festivalBanner: {
+    enabled: { type: Boolean, default: false },
+    preset: { type: String, default: 'christmas' },
+    title: { type: String, default: '' },
+    message: { type: String, default: '' },
+    theme: { type: String, default: 'christmas' }
+  },
   youtubeUrl: { type: String, default: '' },
   facebookUrl: { type: String, default: '' },
   instagramUrl: { type: String, default: '' },

@@ -20,14 +20,14 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <ThemeProvider>
-            <SettingsProvider>
+          <SettingsProvider>
+            <ThemeProvider>
               <DataProvider>
                 <Toaster position="top-right" reverseOrder={false} />
                 <App />
               </DataProvider>
-            </SettingsProvider>
-          </ThemeProvider>
+            </ThemeProvider>
+          </SettingsProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

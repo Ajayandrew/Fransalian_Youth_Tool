@@ -63,7 +63,14 @@ export default function Navbar({ onToggleMobileSidebar }) {
   const [accountConfirmPassword, setAccountConfirmPassword] = useState('');
   const [updating, setUpdating] = useState(false);
 
+  const isAdmin = user?.role === 'Admin';
   const isYouthMember = user?.role === 'Youth Member';
+
+  useEffect(() => {
+    if (!isAdmin && showSeasonMenu) {
+      setShowSeasonMenu(false);
+    }
+  }, [isAdmin, showSeasonMenu]);
 
   const handleOpenAccountModal = () => {
     if (isYouthMember) {
@@ -151,101 +158,96 @@ export default function Navbar({ onToggleMobileSidebar }) {
             </kbd>
           </button>
 
-          {/* Seasonal Theme Switcher Pill */}
-          <div className="relative" ref={seasonMenuRef}>
-            <button
-              type="button"
-              onClick={() => setShowSeasonMenu(prev => !prev)}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${seasonalTheme.navbarPillClass}`}
-              title={`Active Theme: ${seasonalTheme.label} (Click to switch)`}
-            >
-              <SeasonIcon className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="hidden lg:inline">{seasonalTheme.shortLabel}</span>
-            </button>
+          {/* Seasonal Theme Switcher Pill (Admin Only) */}
+          {isAdmin && (
+            <div className="relative" ref={seasonMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowSeasonMenu(prev => !prev)}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${seasonalTheme.navbarPillClass}`}
+                title={seasonalTheme.label}
+              >
+                <SeasonIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="hidden lg:inline">{seasonalTheme.shortLabel}</span>
+              </button>
 
-            {showSeasonMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50">
-                <div className="px-2.5 py-1.5 border-b border-slate-100 mb-1 flex items-center justify-between">
-                  <div>
+              {showSeasonMenu && (
+                <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50">
+                  <div className="px-2.5 py-1.5 border-b border-slate-100 mb-1 flex items-center justify-between">
                     <p className="text-[11px] font-black text-slate-900 uppercase tracking-wider">Season Theme</p>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      {seasonOverride === 'auto'
-                        ? `Auto • ${detectedSeason.monthsLabel}`
-                        : `Manual preview`}
-                    </p>
-                  </div>
-                  {seasonOverride !== 'auto' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSeasonOverride('auto');
-                        setShowSeasonMenu(false);
-                      }}
-                      className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Auto</span>
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSeasonOverride('auto');
-                    setShowSeasonMenu(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    seasonOverride === 'auto'
-                      ? 'bg-slate-100 text-slate-900'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Auto ({detectedSeason.shortLabel})</span>
-                  </div>
-                  {seasonOverride === 'auto' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
-                </button>
-
-                <div className="my-1 border-t border-slate-100" />
-
-                <div className="space-y-0.5 max-h-64 overflow-y-auto">
-                  {seasonOptions.map((item) => {
-                    const ItemIcon = item.icon;
-                    const isSelected = seasonOverride === item.id;
-                    return (
+                    {seasonOverride !== 'auto' && (
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => {
-                          setSeasonOverride(item.id);
+                          setSeasonOverride('auto');
                           setShowSeasonMenu(false);
                         }}
-                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          isSelected
-                            ? 'bg-slate-100 text-slate-900'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
+                        className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: item.swatchColor }}
-                          />
-                          <ItemIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-600" />
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        <span className="text-[10px] font-semibold text-slate-400 ml-2 flex-shrink-0">
-                          {isSelected ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : item.monthsLabel}
-                        </span>
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Auto</span>
                       </button>
-                    );
-                  })}
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSeasonOverride('auto');
+                      setShowSeasonMenu(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      seasonOverride === 'auto'
+                        ? 'bg-slate-100 text-slate-900'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Auto ({detectedSeason.shortLabel})</span>
+                    </div>
+                    {seasonOverride === 'auto' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                  </button>
+
+                  <div className="my-1 border-t border-slate-100" />
+
+                  <div className="space-y-0.5 max-h-64 overflow-y-auto">
+                    {seasonOptions.map((item) => {
+                      const ItemIcon = item.icon;
+                      const isSelected = seasonOverride === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSeasonOverride(item.id);
+                            setShowSeasonMenu(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            isSelected
+                              ? 'bg-slate-100 text-slate-900'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: item.swatchColor }}
+                            />
+                            <ItemIcon className="w-3.5 h-3.5 flex-shrink-0 text-slate-600" />
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                          <span className="text-[10px] font-semibold text-slate-400 ml-2 flex-shrink-0">
+                            {isSelected ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : item.monthsLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* Role Login / Switcher */}
           <button
@@ -347,7 +349,6 @@ export default function Navbar({ onToggleMobileSidebar }) {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Change Username & Password</h3>
-                <p className="text-xs text-slate-500 font-medium">Update login credentials for {user?.role}</p>
               </div>
               <button onClick={() => setShowAccountModal(false)} className="p-1 text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -370,7 +371,7 @@ export default function Navbar({ onToggleMobileSidebar }) {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">New Password (Leave blank to keep current)</label>
+                <label className="font-bold text-slate-700 block mb-1">New Password</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input

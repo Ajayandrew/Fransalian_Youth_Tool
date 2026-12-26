@@ -16,7 +16,15 @@ const defaultSettings = {
   churchLogo: '',
   patronPhoto: '',
   subscriptionAmount: 50,
-  darkMode: false
+  darkMode: false,
+  seasonTheme: 'auto',
+  festivalBanner: {
+    enabled: false,
+    preset: 'christmas',
+    title: '',
+    message: '',
+    theme: 'christmas'
+  }
 };
 
 export const SettingsProvider = ({ children }) => {
@@ -62,7 +70,13 @@ export const SettingsProvider = ({ children }) => {
       }
 
       if (res.data && res.data.settings) {
-        setSettings(prev => ({ ...defaultSettings, ...prev, ...res.data.settings }));
+        setSettings(prev => {
+          const next = { ...defaultSettings, ...prev, ...res.data.settings };
+          try {
+            localStorage.setItem('fy_settings_v1', JSON.stringify(next));
+          } catch (e) {}
+          return next;
+        });
       }
       return res.data;
     } catch (err) {
