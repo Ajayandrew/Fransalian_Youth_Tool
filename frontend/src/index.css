@@ -8,6 +8,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 .dark body {
   @apply bg-slate-950 text-slate-100;
 }

@@ -572,7 +572,7 @@ export default function Events() {
           photoUrl={selectedBanner.url}
           title={selectedBanner.title}
           subtitle={selectedBanner.subtitle}
-          allowDownload={true}
+          allowDownload={false}
           onClose={() => setSelectedBanner(null)}
         />
       )}

@@ -15,6 +15,18 @@ if (import.meta.env.VITE_API_URL) {
   axios.defaults.baseURL = import.meta.env.VITE_API_URL;
 }
 
+// Block drag-and-drop and right-click save on all images
+document.addEventListener('dragstart', (e) => {
+  if (e.target && e.target.tagName === 'IMG') {
+    e.preventDefault();
+  }
+});
+document.addEventListener('contextmenu', (e) => {
+  if (e.target && e.target.tagName === 'IMG') {
+    e.preventDefault();
+  }
+});
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
