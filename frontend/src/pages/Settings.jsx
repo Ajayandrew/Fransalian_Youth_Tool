@@ -956,7 +956,7 @@ export default function Settings() {
           photoUrl={logoPreview || settings.churchLogo}
           title={`${settings.churchName || 'Parish'} Crest Logo`}
           subtitle={settings.youthName || 'Youth Association'}
-          allowDownload={false}
+          allowDownload={true}
           onClose={() => setShowLogoModal(false)}
         />
       )}

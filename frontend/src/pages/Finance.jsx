@@ -585,7 +585,7 @@ export default function Finance() {
           photoUrl={selectedReceipt.url}
           title={selectedReceipt.title}
           subtitle={selectedReceipt.subtitle}
-          allowDownload={false}
+          allowDownload={true}
           onClose={() => setSelectedReceipt(null)}
         />
       )}

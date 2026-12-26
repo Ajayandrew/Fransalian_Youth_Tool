@@ -349,7 +349,7 @@ export default function Gallery() {
       {selectedPhoto && (
         <PhotoLightboxModal
           photo={selectedPhoto}
-          allowDownload={false}
+          allowDownload={true}
           onClose={() => setSelectedPhoto(null)}
         />
       )}
